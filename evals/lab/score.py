@@ -2,10 +2,10 @@
 
 uv run python -m lab.score --approach rules
 uv run python -m lab.score --approach single --estimate
-uv run python -m lab.score --approach single --runs 3 --max-tokens 150000
+uv run python -m lab.score --approach single --max-tokens 150000
 
-Every answer is saved at once. A run that stops at a limit goes on where it stopped when
-the same command is started again.
+This is for the development set. The test set is only for lab.final. Every answer is saved at
+once. A run that stops at a limit goes on where it stopped when the same command is started again.
 """
 
 import argparse
@@ -13,13 +13,14 @@ import json
 import os
 import statistics
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from lab.check import EVALS, Case, load_cases
 from lab.plan import SETUPS
+from lab.saved import append, read
 from weirwatch import answer, investigator, llm, single
 from weirwatch.incident import Incident
 
@@ -63,29 +64,26 @@ def collect(
 ) -> tuple[list[Row], str | None]:
     """Fill the file with the missing answers. Return all, and why it stopped early."""
     rows: list[Row] = []
-    if path.exists():
-        saved = [json.loads(line) for line in path.read_text().splitlines()]
+    if saved := read(path):
         if saved[0] != about:
             raise SystemExit(f"{path.name} has answers to another question or model: {saved[0]}")
         rows = saved[1:]
     else:
-        path.write_text(json.dumps(about) + "\n")
+        append(path, about)
     done = {(row["id"], row["run"]) for row in rows}
     used = 0
-    with path.open("a") as f:
-        for number in range(1, runs + 1):
-            for case in cases:
-                if (case.incident.id, number) in done:
-                    continue
-                if about["model"] and used + worst_case(about["approach"], case) > max_tokens:
-                    return rows, "the next incident could go over --max-tokens"
-                row = run(case, approach, number)
-                used += row["prompt_tokens"] + row["answer_tokens"]
-                if row["blocked"]:  # not an answer, so it is not saved and will be asked again
-                    return rows, row["failure"]
-                f.write(json.dumps(row) + "\n")
-                f.flush()
-                rows.append(row)
+    for number in range(1, runs + 1):
+        for case in cases:
+            if (case.incident.id, number) in done:
+                continue
+            if max_tokens and used + worst_case(about["approach"], case) > max_tokens:
+                return rows, "the next incident could go over --max-tokens"
+            row = run(case, approach, number)
+            used += row["prompt_tokens"] + row["answer_tokens"]
+            if row["blocked"]:  # not an answer, so it is not saved and will be asked again
+                return rows, row["failure"]
+            append(path, row)
+            rows.append(row)
     return rows, None
 
 
@@ -99,10 +97,10 @@ def given_cause(row: Row) -> str:
     return "failed" if row["source"] == "fallback" else str(row["diagnosis"]["cause"])
 
 
-def report(rows: list[Row]) -> str:
+def measures(rows: list[Row]) -> dict[str, str]:
+    """Return the numbers that all approaches have in common."""
     given = Counter(given_cause(row) for row in rows)
-    expected = Counter(row["expected"] for row in rows)
-    right = Counter(row["expected"] for row in rows if given_cause(row) == row["expected"])
+    right = sum(given_cause(row) == row["expected"] for row in rows)
     complete = sum(
         given_cause(row) == row["expected"]
         and row["diagnosis"]["affected_server"] == row["expected_server"]
@@ -114,19 +112,39 @@ def report(rows: list[Row]) -> str:
     invalid = sum(len(row["invalid_evidence"]) for row in rows if row["source"] != "fallback")
     tokens = [row["prompt_tokens"] + row["answer_tokens"] for row in rows]
     seconds = [row["seconds"] for row in rows]
-    lines = [
-        "| Measure | Result |",
-        "|---|---:|",
-        f"| Correct cause | {share(right.total(), len(rows))} |",
-        f"| Correct cause and server | {share(complete, len(rows))} |",
-        f"| False alarms in healthy periods | {share(alarms, len(healthy))} |",
-        f'| Answers "unknown" | {share(given["unknown"], len(rows))} |',
-        f"| No usable answer from the model | {share(given['failed'], len(rows))} |",
-        f"| Answers sent back once | {share(sum(bool(r['rejected']) for r in rows), len(rows))} |",
-        f"| Invalid evidence | {share(invalid, evidence)} |",
-        f"| Seconds per incident, median (highest) | {statistics.median(seconds):.3f} "
-        f"({max(seconds):.3f}) |",
-        f"| Tokens per incident, mean | {statistics.mean(tokens):.0f} |",
+    found = {
+        "Correct cause": share(right, len(rows)),
+        "Correct cause and server": share(complete, len(rows)),
+        "False alarms in healthy periods": share(alarms, len(healthy)),
+        'Answers "unknown"': share(given["unknown"], len(rows)),
+        "No usable answer from the model": share(given["failed"], len(rows)),
+        "Answers sent back once": share(sum(bool(r["rejected"]) for r in rows), len(rows)),
+        "Invalid evidence": share(invalid, evidence),
+        "Seconds per incident, median (highest)": f"{statistics.median(seconds):.3f} "
+        f"({max(seconds):.3f})",
+        "Tokens per incident, mean": f"{statistics.mean(tokens):.0f}",
+    }
+    runs = sorted({row["run"] for row in rows})
+    if len(runs) > 1:
+        causes: defaultdict[str, set[str]] = defaultdict(set)
+        for row in rows:
+            causes[row["id"]].add(given_cause(row))
+        found["Correct cause in each run"] = ", ".join(
+            str(sum(given_cause(row) == row["expected"] for row in rows if row["run"] == number))
+            for number in runs
+        )
+        same = sum(len(different) == 1 for different in causes.values())
+        found["Same cause in every run"] = share(same, len(causes))
+    return found
+
+
+def report(rows: list[Row]) -> str:
+    given = Counter(given_cause(row) for row in rows)
+    expected = Counter(row["expected"] for row in rows)
+    right = Counter(row["expected"] for row in rows if given_cause(row) == row["expected"])
+    lines = ["| Measure | Result |", "|---|---:|"]
+    lines += [f"| {name} | {value} |" for name, value in measures(rows).items()]
+    lines += [
         "",
         "| Cause | Found (recall) | Right when given (precision) |",
         "|---|---:|---:|",
@@ -148,16 +166,14 @@ def report(rows: list[Row]) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--approach", choices=["rules", *MODEL_APPROACHES], required=True)
-    parser.add_argument("--split", choices=["dev", "test"], default="dev")
-    parser.add_argument("--final", action="store_true", help="needed for the test set")
     parser.add_argument("--runs", type=int, default=1, help="how often to ask about each incident")
     parser.add_argument("--model", default=llm.DEFAULT_MODEL)
     parser.add_argument("--estimate", action="store_true", help="show the tokens and stop")
     parser.add_argument("--max-tokens", type=int, default=0, help="stop before using more")
     parser.add_argument("--name", help="name of the result files")
     args = parser.parse_args()
-    cases = [case for case in load_cases() if case.split == args.split]
-    about: Row = {"approach": args.approach, "split": args.split, "model": None, "version": None}
+    cases = [case for case in load_cases() if case.split == "dev"]
+    about: Row = {"approach": args.approach, "split": "dev", "model": None, "version": None}
     if args.approach in MODEL_APPROACHES:
         about |= {"model": args.model, "version": version(args.approach)}
         worst = args.runs * sum(worst_case(args.approach, case) for case in cases)
@@ -168,10 +184,8 @@ def main() -> int:
         )
     if args.estimate:
         return 0
-    if args.split == "test" and not args.final:
-        parser.error("the test set is for one final run after all tuning; add --final to do it")
 
-    path = EVALS / "results" / f"{args.name or f'{args.approach}-{args.split}'}.jsonl"
+    path = EVALS / "results" / f"{args.name or f'{args.approach}-dev'}.jsonl"
     path.parent.mkdir(exist_ok=True)
     if args.approach == "rules":
         approach: Approach = answer.by_rules
@@ -188,7 +202,7 @@ def main() -> int:
     if stopped:
         print(f"stopped after {len(rows)} answers: {stopped}", file=sys.stderr)
         return 1
-    title = f"# {args.approach}, {args.split} set, {len(cases)} incidents, {args.runs} run(s)\n\n"
+    title = f"# {args.approach}, dev set, {len(cases)} incidents, {args.runs} run(s)\n\n"
     path.with_suffix(".md").write_text(title + report(rows))
     print(title + report(rows))
     return 0

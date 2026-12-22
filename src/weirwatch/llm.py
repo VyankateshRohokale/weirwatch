@@ -27,11 +27,16 @@ Tool = dict[str, Any]
 
 
 class LLMError(Exception):
-    """The model gave no answer. blocked: asking about another incident would fail too."""
+    """The model gave no answer.
 
-    def __init__(self, message: str, blocked: bool = False) -> None:
+    blocked: asking about another incident would fail too.
+    temporary: the connection or the provider failed, and the same question may work later.
+    """
+
+    def __init__(self, message: str, blocked: bool = False, temporary: bool = False) -> None:
         super().__init__(message)
         self.blocked = blocked
+        self.temporary = temporary
 
 
 class Reply(BaseModel):
@@ -118,7 +123,7 @@ class Groq:
                     raise LLMError(problem, blocked=status in (401, 403, 404, 413))
             if attempt + 1 < MAX_ATTEMPTS:
                 self._sleep(wait)
-        raise LLMError(f"gave up after {MAX_ATTEMPTS} attempts, {problem}")
+        raise LLMError(f"gave up after {MAX_ATTEMPTS} attempts, {problem}", temporary=True)
 
     def _send(self, data: bytes) -> tuple[int, dict[str, str], bytes]:
         deadline = time.monotonic() + self._timeout

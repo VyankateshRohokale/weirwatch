@@ -65,15 +65,26 @@ def test_approach_sees_only_the_incident() -> None:
     assert result["id"] == case.incident.id
 
 
-def test_test_set_needs_an_extra_option(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+def test_only_the_final_test_uses_the_test_set(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    (tmp_path / "results").mkdir()
     monkeypatch.setattr(score, "EVALS", tmp_path)
-    monkeypatch.setattr("sys.argv", ["score", "--approach", "rules", "--split", "test"])
-    with pytest.raises(SystemExit):
-        score.main()
-    assert "one final run" in capsys.readouterr().err
-    assert not list(tmp_path.iterdir())
+    monkeypatch.setattr("sys.argv", ["score", "--approach", "rules"])
+    assert score.main() == 0
+    rows = (tmp_path / "results" / "rules-dev.jsonl").read_text().splitlines()[1:]
+    dev = {case.incident.id for case in load_cases() if case.split == "dev"}
+    assert {json.loads(line)["id"] for line in rows} == dev
+
+
+def test_report_shows_how_much_the_runs_differ() -> None:
+    rows = [
+        row("slow_server", "slow_server", "s1", id=name, run=run) for name in "ab" for run in (1, 2)
+    ]
+    rows[3]["diagnosis"] = rows[3]["diagnosis"] | {"cause": "unknown"}
+    text = score.report(rows)
+    assert "| Correct cause in each run | 2, 1 |" in text
+    assert "| Same cause in every run | 1/2 (50%) |" in text
 
 
 def test_rules_that_stand_in_for_the_model_are_no_success() -> None:
