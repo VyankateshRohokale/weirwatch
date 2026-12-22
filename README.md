@@ -5,6 +5,8 @@ Weirwatch finds the likely cause of incidents of
 and metrics into one file, names a cause and the affected server, shows its evidence, and suggests
 a fix. It never changes anything. It is a learning project and not meant for production.
 
+**[Demo](https://vyankateshrohokale.github.io/weirwatch/)**: recorded incidents with their diagnosis and evidence.
+
 - **Three ways to find the cause:** fixed rules, one question to a language model, or an
   investigator that looks at the data step by step
 - An agent loop written from scratch: read-only tools, and limits that the code enforces
@@ -47,7 +49,8 @@ If the rules beat the language model, it will say so here.
 
 ## Demo
 
-A small website that replays saved answers. It asks no model and needs no key:
+The [demo](https://vyankateshrohokale.github.io/weirwatch/) replays saved answers. It asks no model
+and needs no key. To build it yourself:
 
 ```sh
 cd evals && uv run python -m lab.demo --out ../site
