@@ -14,8 +14,8 @@ a fix. It never changes anything. It is a learning project and not meant for pro
 - [72 recorded incidents](evals/README.md) with known causes, 45 of them kept for one final test
 - Two dependencies: Pydantic and a YAML parser
 
-**How good the language model is has not been tested yet.** It was only asked about one
-development incident, to find [technical mistakes](evals/results/trial-1/README.md).
+**How good the language model is has not been tested yet.** It was only asked about a
+few development incidents, to find [technical mistakes](evals/README.md#the-final-test).
 
 ## How it works
 
@@ -111,7 +111,7 @@ four [tools](src/weirwatch/tools.py), the code runs it and sends back the result
 gives its answer. The tools search the log, read a metric, compare the servers and list the scaling
 events. The result shows every step.
 
-- **Limits:** 6 looks, then the model has to answer. At most 36,000 tokens and 180 seconds of
+- **Limits:** 6 looks, then the model has to answer. At most 43,000 tokens and 180 seconds of
   thinking per incident. The code enforces this, not the instructions.
 - **Read-only:** the tools see one recording in memory. None can open a file, use the network or
   start a program.

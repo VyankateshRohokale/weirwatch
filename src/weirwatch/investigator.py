@@ -31,7 +31,7 @@ from weirwatch.tools import TOOLS, Toolbox, descriptions
 
 MAX_STEPS = 6  # questions before the model has to give its answer
 MAX_CONTEXT = 4_500  # tokens in one question; Groq allows 8,000 a minute with the answer
-MAX_TOKENS = 36_000  # for one incident
+MAX_TOKENS = 43_000  # for one incident
 MAX_SECONDS = 180  # of waiting for the model, for one incident
 _ONE_CALL = MAX_CONTEXT + MAX_ANSWER_TOKENS
 LAST = f"No looks are left. Call {SUBMIT} now with what you know."
@@ -63,15 +63,15 @@ def diagnose(incident: Incident, model: Model) -> Result:
     answer: Diagnosis | None = None
     problems: list[str] = []
     failure: str | None = None
-    blocked = told = False
+    blocked = told = refused = False
 
     while True:
         used = sum(reply.prompt_tokens + reply.answer_tokens for reply in replies)
         may_look = (
             not rejected
             and len(replies) < MAX_STEPS
-            # Enough has to be left for this step, the answer and one correction.
-            and used + 3 * _ONE_CALL <= MAX_TOKENS
+            # Enough has to be left for this step, a refused call, the answer and one correction.
+            and used + 4 * _ONE_CALL <= MAX_TOKENS
             and sum(reply.seconds for reply in replies) < MAX_SECONDS
         )
         if not may_look and not rejected and not told:
@@ -97,6 +97,14 @@ def diagnose(incident: Incident, model: Model) -> Result:
         if may_look and reply.tool != SUBMIT:
             # Not an answer yet, so this costs a step and not the only correction.
             problem = reply.error or "there is no such tool"
+            messages.append({"role": "user", "content": f"That call failed: {problem[:500]}"})
+            continue
+
+        if not refused and (reply.error or reply.tool != SUBMIT):
+            # Not an answer yet: it asked for one more look. That is refused once, and does not
+            # use up the correction of the answer.
+            refused = True
+            problem = reply.error or f"only {SUBMIT} is left"
             messages.append({"role": "user", "content": f"That call failed: {problem[:500]}"})
             continue
 

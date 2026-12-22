@@ -45,14 +45,23 @@ def test_endless_looking_ends() -> None:
     model = FakeModel(*[call("list_servers")] * 50)
     result = diagnose(ITEM, model)
     assert result.source == "fallback"
-    assert result.calls == MAX_STEPS + 2
+    assert result.calls == MAX_STEPS + 3
     assert result.diagnosis.cause == "server_killed"
+
+
+def test_refused_look_does_not_use_up_the_correction() -> None:
+    looks = [call("list_servers")] * MAX_STEPS
+    model = FakeModel(*looks, Reply(error="not in request.tools"), answer(arguments="{"), answer())
+    result = diagnose(ITEM, model)
+    assert (result.source, result.diagnosis.cause) == ("llm", "server_killed")
+    assert "not in request.tools" in model.asked[MAX_STEPS + 1]
+    assert len(result.rejected) == 1
 
 
 def test_token_limit_ends_the_search() -> None:
     model = FakeModel(call("list_servers", tokens=7_000), *[call("list_servers", 7_000)] * 50)
     result = diagnose(ITEM, model)
-    assert model.forced == [None, None, None, SUBMIT, SUBMIT]
+    assert model.forced == [None, None, None, SUBMIT, SUBMIT, SUBMIT]
     assert result.prompt_tokens + result.answer_tokens <= MAX_TOKENS
 
 
