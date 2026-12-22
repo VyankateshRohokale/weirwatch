@@ -112,6 +112,24 @@ A better hint came from 12 trial recordings that are not part of the 72: the fir
 11 right. It took a server that never answered for a fast one, because Loadweir logs
 `server_ms: 0` for it. That is fixed.
 
+## Scoring a language model
+
+`--approach single` asks a model once per incident. Answers by the rules that stand in for a
+failed model count as wrong, not as a success of the model.
+
+Free limits are small, so a run needs `--max-tokens` and stops before going over it. Answers are
+saved one by one, and the same command continues later. Answers to a changed question or another
+model are never mixed. `--estimate` shows the size without a key or a request:
+
+| Run | Calls | Tokens at most, without corrections |
+|---|---:|---:|
+| development set, once | 27 | 134,000 |
+| development set, 3 times | 81 | 402,000 |
+| test set, 3 times | 135 | 668,000 |
+
+The estimate assumes 3 characters per token and the longest allowed answer. If every answer
+needed its correction, it would be 2.5 times as much.
+
 ## Limits
 
 - The incidents come from one program on one machine, with simulated servers and traffic.

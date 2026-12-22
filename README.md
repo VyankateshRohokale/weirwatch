@@ -5,6 +5,7 @@ an HTTP load balancer. Work in progress.
 
 **Working now:** recording an incident into one file, with secrets removed, and
 [72 test incidents](evals/README.md) with known causes, scoring, and a diagnosis by fixed rules.
+**Built, but only tested with a fake model so far:** a diagnosis with one call to a language model.
 **Planned:** an AI investigator that must show its evidence.
 
 ## Record an incident
@@ -29,6 +30,27 @@ This uses fixed [rules](src/weirwatch/rules.py) and no AI. The answer names a ca
 affected server, log lines and metric values as evidence, and a suggested fix. Weirwatch only
 suggests: it never changes anything. The evidence is checked against the incident, which proves
 that it is real but not that it explains the cause.
+
+### With a language model
+
+```sh
+uv run weirwatch diagnose incidents/<id>.json.gz --with single
+```
+
+This sends an [overview](src/weirwatch/overview.py) of the incident to a model at
+[Groq](https://console.groq.com/docs) and asks [one question](src/weirwatch/single.py). The key
+comes from the environment variable `GROQ_API_KEY`.
+
+- **Size:** a recording can have a million tokens. The overview has a few thousand. It counts and
+  groups, and does not judge.
+- **Privacy:** secrets are removed when recording, in the overview, and once more before sending.
+  Server names, error texts and the config do leave your computer.
+- **Untrusted logs:** text from the log cannot leave its line or close the data block. The model
+  can only fill in a form. Nothing it says is run.
+- **Mistakes:** an answer with the wrong form or invalid evidence is sent back once. Invalid
+  evidence that remains is listed in the result.
+- **Failures:** there is a time limit, at most 3 attempts, and a longer pause after each. Then the
+  rules answer instead, and the result says `"source": "fallback"`.
 
 ## The incident file
 
