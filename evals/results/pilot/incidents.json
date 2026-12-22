@@ -1,0 +1,25 @@
+{
+  "seed": 2026,
+  "incidents": [
+    {
+      "id": "19612a1df6c116aa",
+      "fault": "slow_server"
+    },
+    {
+      "id": "f50f925b126ccbaa",
+      "fault": "autoscaler_at_max"
+    },
+    {
+      "id": "71961e84ccc08e4e",
+      "fault": "flapping_health"
+    },
+    {
+      "id": "fb8078a16c7991a7",
+      "fault": "http_500s"
+    },
+    {
+      "id": "8439ff51d4c5ad7f",
+      "fault": "traffic_spike"
+    }
+  ]
+}
