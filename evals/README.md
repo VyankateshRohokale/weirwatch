@@ -1,0 +1,70 @@
+# Test incidents
+
+72 incidents recorded from a real [Loadweir](https://github.com/VyankateshRohokale/loadweir)
+with faults injected on purpose. The definitions and rules below were committed before
+any incident was recorded.
+
+| | Development | Test |
+|---|---:|---:|
+| Each of the 7 faults | 3 | 5 |
+| Healthy | 6 | 10 |
+| **Total** | **27** | **45** |
+
+Only the development set may be used for tuning.
+
+## Definitions
+
+| Label | Meaning | Affected server |
+|---|---|---|
+| `server_killed` | A server stops during the window and stays down | that server |
+| `slow_server` | One server needs 5 to 20 times longer per request from some moment on | that server |
+| `http_500s` | One server answers 20 to 90% of requests with status 500 | that server |
+| `flapping_health` | One server's health check keeps switching between passing and failing, while its other answers are fine | that server |
+| `bad_weights` | The weights do not match what the servers can handle, so the smallest one gets the most traffic and is overloaded | the overloaded server |
+| `traffic_spike` | Traffic grows to at least 3 times its rate, and the autoscaler **still has room** | none |
+| `autoscaler_at_max` | Traffic is more than all servers can handle, and the autoscaler is **at its maximum** | none |
+| `healthy` | No fault. Some have up to 1.5 times more traffic, run at the maximum with little load, or get requests for missing pages | none |
+
+## Two setups
+
+- **Fixed:** 3 servers of different sizes, weighted round robin. Faults come from the
+  small test servers in [`lab/server.py`](lab/server.py).
+- **Scaled:** Loadweir starts its own demo servers and autoscales between 2 and at most
+  3 to 7. Faults come from Loadweir's fault injection.
+
+`server_killed`, `slow_server`, `http_500s` and `healthy` use both setups. Flapping and bad
+weights need the fixed one, and the two traffic faults need the scaled one. So the config
+narrows down the possible faults, but never gives one away.
+
+## Rules for recording
+
+- One seed decides everything that is random: loads, sizes, targets, moments, order.
+- Each window is 45 s. A fault starts 8 to 18 s after its beginning. Bad weights are wrong
+  from the start.
+- A recording only counts if the fault really happened, checked against the definition:
+
+| Label | Needed |
+|---|---|
+| `server_killed` | the server became unhealthy |
+| `slow_server` | it answered at least 20 requests after the start of the fault |
+| `http_500s` | at least 5 answers with status 500 |
+| `flapping_health` | its health changed at least 4 times |
+| `bad_weights` | its mean latency is over 3 times what one request takes |
+| `traffic_spike` | at least 1 server was added, and fewer than the maximum are running at the end |
+| `autoscaler_at_max` | all allowed servers were started, and the autoscaler was blocked |
+| `healthy` | no answer with status 5xx, and no server became unhealthy |
+
+- The log must be complete: it and the request counter in the metrics may differ by at most
+  5 requests.
+- It also does not count if the test program itself stalled for over 0.25 s before the end of
+  the window. All servers would seem to pause at once, which is not the labeled fault. This
+  rule was added after a trial in which a healthy run collapsed.
+- Otherwise it is recorded again with new random values. `attempt` in the labels counts this.
+  Whether an incident is hard to diagnose is never a reason to repeat it.
+
+## Labels
+
+Labels are in `labels/`, apart from `incidents/`, and only the scoring reads them. The
+recorder is never told what was injected. `uv run python -m lab.check` (in `evals/`) checks
+that no incident contains a label, and measures how far one gets by looking only at the
+config or the time of recording.
