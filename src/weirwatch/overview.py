@@ -27,7 +27,7 @@ def overview(incident: Incident) -> str:
     length = (incident.end - incident.start).total_seconds()
     parts = [
         f"Window: second 0 to {length:.0f}. {len(logs)} log lines.",
-        "Config: " + _json(redact_dict(incident.config))[:MAX_CONFIG],
+        "Config: " + to_json(redact_dict(incident.config))[:MAX_CONFIG],
         *_requests(incident, [x for x in logs if x.data.get("event") == "request_completed"]),
         *_events(incident, [x for x in logs if x.data.get("event") != "request_completed"]),
         *_metrics(incident),
@@ -35,16 +35,16 @@ def overview(incident: Incident) -> str:
     return "\n".join(parts)
 
 
-def _quote(value: object) -> str:
+def quote(value: object) -> str:
     """JSON keeps text from the log on one line, so that it cannot pose as a new section."""
-    return _json(value)[:MAX_NAME]
+    return to_json(value)[:MAX_NAME]
 
 
-def _json(value: object) -> str:
+def to_json(value: object) -> str:
     return json.dumps(value).replace("<", "\\u003c")  # so that it cannot close the data block
 
 
-def _second(incident: Incident, line: LogLine) -> float:
+def second(incident: Incident, line: LogLine) -> float:
     return (line.time - incident.start).total_seconds()
 
 
@@ -56,16 +56,16 @@ def _requests(incident: Incident, lines: list[LogLine]) -> list[str]:
     failed: dict[tuple[str, str, str], list[LogLine]] = defaultdict(list)
     for line in lines:
         data = line.data
-        server = _quote(data.get("server_id"))
+        server = quote(data.get("server_id"))
         time = data.get("server_ms")
         ms = float(time) if isinstance(time, int | float) else 0.0
-        cells[server][min(columns - 1, int(_second(incident, line) // PERIOD))].append(ms)
+        cells[server][min(columns - 1, int(second(incident, line) // PERIOD))].append(ms)
         if ms > slowest.get(server, (0, ""))[0]:
             slowest[server] = (ms, line.id)
         status = data.get("status")
         if not isinstance(status, int) or status >= 400:
-            aborted = _quote(data.get("aborted_by"))
-            failed[_quote(status), server, aborted].append(line)
+            aborted = quote(data.get("aborted_by"))
+            failed[quote(status), server, aborted].append(line)
 
     result = [
         f"\nRequests per server in steps of {PERIOD} s, as count/median server_ms "
@@ -100,10 +100,10 @@ def _events(incident: Incident, lines: list[LogLine]) -> list[str]:
         details = {name: line.data[name] for name in _DETAILS if name in line.data}
         # Every connection has another port. Without it, equal errors form one group.
         text = " ".join(
-            f"{name}={re.sub(r':[0-9]{2,5}', ':PORT', _quote(value))}"
+            f"{name}={re.sub(r':[0-9]{2,5}', ':PORT', quote(value))}"
             for name, value in details.items()
         )
-        groups[f"{_quote(line.data.get('event', 'plain text'))} {text}"].append(line)
+        groups[f"{quote(line.data.get('event', 'plain text'))} {text}"].append(line)
     result = ["\nOther events, in order of appearance:" if groups else "\nNo other events."]
     # Most frequent first when there is too much, so that a flood of rare lines hides nothing.
     kept = Counter({name: len(found) for name, found in groups.items()}).most_common(MAX_GROUPS)
@@ -115,7 +115,7 @@ def _events(incident: Incident, lines: list[LogLine]) -> list[str]:
 
 
 def _when(incident: Incident, lines: list[LogLine]) -> str:
-    first, last = _second(incident, lines[0]), _second(incident, lines[-1])
+    first, last = second(incident, lines[0]), second(incident, lines[-1])
     ids = ", ".join(line.id for line in lines[:EXAMPLES])
     return f"{len(lines)} times, second {first:.1f} to {last:.1f} ({ids})"
 
@@ -129,7 +129,7 @@ def _metrics(incident: Incident) -> list[str]:
     result = ["\nMetrics as first/max/last value in the window:"]
     for name in sorted(values)[:MAX_SERIES]:
         found = values[name]
-        result.append(f"{_quote(name)}: {found[0]:g}/{max(found):g}/{found[-1]:g}")
+        result.append(f"{quote(name)}: {found[0]:g}/{max(found):g}/{found[-1]:g}")
     failed = sum(sample.error is not None for sample in incident.metrics)
     if failed:
         result.append(f"{failed} of {len(incident.metrics)} metric readings failed.")

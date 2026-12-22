@@ -49,7 +49,9 @@ class Reply(BaseModel):
 class Model(Protocol):
     """What the approaches need. Tests use a fake one."""
 
-    def ask(self, messages: list[Message], tools: list[Tool], force: str | None) -> Reply: ...
+    def ask(self, messages: list[Message], tools: list[Tool], force: str | None) -> Reply:
+        """The model has to call a tool: the one named by force, or any."""
+        ...
 
 
 def _connect(timeout: float) -> http.client.HTTPConnection:
@@ -83,7 +85,9 @@ class Groq:
             # The last gate: whatever a caller puts in a message, known secrets stay here.
             "messages": [_clean(message) for message in messages],
             "tools": tools,
-            "tool_choice": {"type": "function", "function": {"name": force}} if force else "auto",
+            "tool_choice": {"type": "function", "function": {"name": force}}
+            if force
+            else "required",
             "max_completion_tokens": MAX_ANSWER_TOKENS,
             "include_reasoning": False,
         }
@@ -152,6 +156,30 @@ class Groq:
         if self._tokens_left is not None and self._tokens_left < needed:
             self._sleep(min(MAX_WAIT, max(0, self._reset_at - time.monotonic())))
         self._tokens_left = None
+
+
+def plain_schema(kind: type[BaseModel]) -> dict[str, Any]:
+    """Describe a form with every $ref written out, because not every model can follow one."""
+    schema = kind.model_json_schema()
+    definitions = schema.pop("$defs", {})
+
+    def plain(value: Any, names: bool = False) -> Any:
+        if isinstance(value, list):
+            return [plain(item) for item in value]
+        if not isinstance(value, dict):
+            return value
+        if "$ref" in value:
+            return plain(definitions[value["$ref"].rsplit("/", 1)[1]])
+        return {
+            "anyOf" if name == "oneOf" else name: plain(item, names=name == "properties")
+            for name, item in value.items()
+            # Under "properties" the keys are names of fields, and all of them stay.
+            if names
+            or name not in ("discriminator", "title", "description" if value is schema else "")
+        }
+
+    result: dict[str, Any] = plain(schema)
+    return result
 
 
 def estimate_tokens(text: str) -> int:

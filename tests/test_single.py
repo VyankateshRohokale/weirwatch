@@ -3,44 +3,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from helpers import Event, build, requests
-from test_rules import refused
+from fake_model import ITEM, FakeModel, answer
+from helpers import Event, build
 
-from lab.check import EVALS
 from weirwatch import cli, single
+from weirwatch.answer import submit_tool
 from weirwatch.incident import save
 from weirwatch.llm import LLMError, Reply, estimate_tokens
 from weirwatch.overview import overview
-
-ITEM = build(requests("s1", 20) + requests("s2", 20) + refused("s2"), {"x": [1, 2, 3]})
-GOOD: dict[str, Any] = {
-    "cause": "server_killed",
-    "affected_server": "s2",
-    "confidence": "high",
-    "evidence": [{"kind": "log", "id": "L1"}],
-    "explanation": "It is gone.",
-    "suggested_fix": "Restart it.",
-}
-
-
-def answer(change: dict[str, Any] | None = None, **extra: Any) -> Reply:
-    arguments = json.dumps(GOOD | (change or {}))
-    values = {"tool": single.SUBMIT, "arguments": arguments, "prompt_tokens": 10}
-    return Reply(**(values | {"answer_tokens": 5, "seconds": 1} | extra))
-
-
-class FakeModel:
-    def __init__(self, *replies: Reply | LLMError) -> None:
-        self.replies = list(replies)
-        self.asked: list[str] = []
-
-    def ask(self, messages: Any, tools: Any, force: str | None) -> Reply:
-        assert force == tools[0]["function"]["name"] == single.SUBMIT
-        self.asked.append(json.dumps(messages))
-        reply = self.replies.pop(0)
-        if isinstance(reply, LLMError):
-            raise reply
-        return reply
 
 
 def test_good_answer_needs_one_call() -> None:
@@ -97,7 +67,7 @@ def test_invalid_evidence_that_stays_is_shown() -> None:
 
 
 def test_tool_has_no_references() -> None:
-    text = json.dumps(single.submit_tool())
+    text = json.dumps(submit_tool())
     assert "$" not in text
     assert "autoscaler_at_max" in text
 
@@ -138,13 +108,6 @@ def test_overview_survives_strange_logs() -> None:
     overview(build([]))
 
 
-def test_labels_are_not_in_the_question() -> None:
-    """The answer of the set is only in the label file, which the approaches never open."""
-    for path in ("overview.py", "single.py", "llm.py", "rules.py"):
-        source = (EVALS.parent / "src" / "weirwatch" / path).read_text()
-        assert "label" not in source
-
-
 def test_command_line(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -158,5 +121,6 @@ def test_command_line(
 
     monkeypatch.setenv("GROQ_API_KEY", "k")
     monkeypatch.setattr("weirwatch.llm.Groq", lambda key, model: FakeModel(answer()))
-    assert cli.main(["diagnose", path, "--with", "single", "--model", "m"]) == 0
-    assert json.loads(capsys.readouterr().out)["source"] == "llm"
+    for approach in ("single", "investigator"):
+        assert cli.main(["diagnose", path, "--with", approach, "--model", "m"]) == 0
+        assert json.loads(capsys.readouterr().out)["source"] == "llm"

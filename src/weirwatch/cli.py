@@ -6,7 +6,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from weirwatch import incident, llm, recorder, single
+from weirwatch import answer, incident, investigator, llm, recorder, single
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -29,9 +29,9 @@ def main(argv: list[str] | None = None) -> int:
     diagnose.add_argument(
         "--with",
         dest="approach",
-        choices=["rules", "single"],
+        choices=["rules", "single", "investigator"],
         default="rules",
-        help="fixed rules, or one call to a language model, which sends an overview to Groq",
+        help="fixed rules, or a language model at Groq with one call or step by step",
     )
     diagnose.add_argument("--model", default=llm.DEFAULT_MODEL)
 
@@ -51,10 +51,11 @@ def main(argv: list[str] | None = None) -> int:
         else:
             item = incident.load(args.file)
             if args.approach == "rules":
-                result = single.by_rules(item)
+                result = answer.by_rules(item)
             else:
                 key = os.environ.get(llm.KEY_VARIABLE, "")
-                result = single.diagnose(item, llm.Groq(key, args.model))
+                approach = single if args.approach == "single" else investigator
+                result = approach.diagnose(item, llm.Groq(key, args.model))
             print(result.model_dump_json(indent=2))
     except (recorder.RecordError, incident.IncidentError, llm.LLMError, OSError) as err:
         print(f"weirwatch: {err}", file=sys.stderr)

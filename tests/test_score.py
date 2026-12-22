@@ -6,7 +6,7 @@ import pytest
 
 from lab import score
 from lab.check import load_cases
-from weirwatch import single
+from weirwatch import answer, single
 from weirwatch.llm import LLMError, Reply
 
 
@@ -58,7 +58,7 @@ def test_approach_sees_only_the_incident() -> None:
 
     def approach(*args: Any) -> Any:
         seen.append(args)
-        return single.by_rules(*args)
+        return answer.by_rules(*args)
 
     result = score.run(case, approach, 1)
     assert seen == [(case.incident,)]
@@ -91,7 +91,7 @@ def test_rules_that_stand_in_for_the_model_are_no_success() -> None:
 def test_run_stops_at_a_limit_and_goes_on_later(tmp_path: Path) -> None:
     cases = [case for case in load_cases() if case.split == "dev"][:3]
     path = tmp_path / "x.jsonl"
-    about = {"model": "m", "version": "1"}
+    about = {"approach": "single", "model": "m", "version": "1"}
     asked = []
 
     class Limited:
@@ -101,19 +101,19 @@ def test_run_stops_at_a_limit_and_goes_on_later(tmp_path: Path) -> None:
             if self.left == 0:
                 raise LLMError("daily limit", blocked=True)
             self.left -= 1
-            answer: dict[str, Any] = {
+            values: dict[str, Any] = {
                 "cause": "no_incident",
                 "affected_server": None,
                 "confidence": "low",
             }
-            answer |= {"evidence": [], "explanation": "", "suggested_fix": ""}
+            values |= {"evidence": [], "explanation": "", "suggested_fix": ""}
             return Reply(
-                tool=single.SUBMIT, arguments=json.dumps(answer), prompt_tokens=9, answer_tokens=1
+                tool=answer.SUBMIT, arguments=json.dumps(values), prompt_tokens=9, answer_tokens=1
             )
 
     model = Limited()
 
-    def approach(incident: Any) -> single.Result:
+    def approach(incident: Any) -> answer.Result:
         asked.append(incident.id)
         return single.diagnose(incident, model)
 

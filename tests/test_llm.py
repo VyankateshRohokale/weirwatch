@@ -80,6 +80,9 @@ def test_question_and_answer(groq: FakeGroq) -> None:
     assert headers["Authorization"] == "Bearer secret-key"
     assert body["tool_choice"] == {"type": "function", "function": {"name": "f"}}
     assert body["max_completion_tokens"] > 0
+    groq.answers = [(200, {}, GOOD)]
+    groq.model.ask([], [], None)
+    assert groq.requests[1][2]["tool_choice"] == "required"
 
 
 def test_secrets_do_not_leave(groq: FakeGroq) -> None:

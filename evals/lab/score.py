@@ -20,12 +20,13 @@ from typing import Any
 
 from lab.check import EVALS, Case, load_cases
 from lab.plan import SETUPS
-from weirwatch import llm, single
+from weirwatch import answer, investigator, llm, single
 from weirwatch.incident import Incident
 
 FAULTS = [fault for fault in SETUPS if fault != "healthy"]
-Approach = Callable[[Incident], single.Result]
+Approach = Callable[[Incident], answer.Result]
 Row = dict[str, Any]
+MODEL_APPROACHES = {"single": single.diagnose, "investigator": investigator.diagnose}
 
 
 def run(case: Case, approach: Approach, number: int) -> Row:
@@ -41,15 +42,20 @@ def run(case: Case, approach: Approach, number: int) -> Row:
     }
 
 
-def estimate(cases: list[Case], runs: int) -> tuple[int, int]:
-    """Return the tokens for one question per incident, and for the worst case."""
-    tool = llm.estimate_tokens(json.dumps(single.submit_tool()))
-    asked = sum(
-        llm.estimate_tokens(json.dumps(single.questions(case.incident))) + tool for case in cases
-    )
+def version(approach: str) -> str:
+    if approach == "single":
+        return answer.version(single.INSTRUCTIONS, [answer.submit_tool()])
+    return answer.version(investigator.INSTRUCTIONS, investigator.tools())
+
+
+def worst_case(approach: str, case: Case) -> int:
+    """Return the most tokens that one incident can use."""
+    if approach == "investigator":
+        return investigator.MAX_TOKENS
+    tool = llm.estimate_tokens(json.dumps(answer.submit_tool()))
+    asked = llm.estimate_tokens(json.dumps(single.questions(case.incident))) + tool
     # A correction repeats the question and adds the rejected answer.
-    first = asked + len(cases) * llm.MAX_ANSWER_TOKENS
-    return first * runs, (2 * first + len(cases) * llm.MAX_ANSWER_TOKENS) * runs
+    return 2 * asked + 3 * llm.MAX_ANSWER_TOKENS
 
 
 def collect(
@@ -71,7 +77,7 @@ def collect(
             for case in cases:
                 if (case.incident.id, number) in done:
                     continue
-                if about["model"] and used + estimate([case], 1)[1] > max_tokens:
+                if about["model"] and used + worst_case(about["approach"], case) > max_tokens:
                     return rows, "the next incident could go over --max-tokens"
                 row = run(case, approach, number)
                 used += row["prompt_tokens"] + row["answer_tokens"]
@@ -141,7 +147,7 @@ def report(rows: list[Row]) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--approach", choices=["rules", "single"], required=True)
+    parser.add_argument("--approach", choices=["rules", *MODEL_APPROACHES], required=True)
     parser.add_argument("--split", choices=["dev", "test"], default="dev")
     parser.add_argument("--final", action="store_true", help="needed for the test set")
     parser.add_argument("--runs", type=int, default=1, help="how often to ask about each incident")
@@ -152,13 +158,12 @@ def main() -> int:
     args = parser.parse_args()
     cases = [case for case in load_cases() if case.split == args.split]
     about: Row = {"approach": args.approach, "split": args.split, "model": None, "version": None}
-    if args.approach == "single":
-        about |= {"model": args.model, "version": single.version()}
-        usual, worst = estimate(cases, args.runs)
+    if args.approach in MODEL_APPROACHES:
+        about |= {"model": args.model, "version": version(args.approach)}
+        worst = args.runs * sum(worst_case(args.approach, case) for case in cases)
         print(
-            f"{len(cases)} incidents x {args.runs}: at most {usual:,} tokens in "
-            f"{len(cases) * args.runs} calls, or {worst:,} in twice as many calls if "
-            "every answer needs a correction",
+            f"{len(cases)} incidents x {args.runs}: {worst:,} tokens if every answer is as "
+            "long as allowed and needs a correction",
             file=sys.stderr,
         )
     if args.estimate:
@@ -169,15 +174,15 @@ def main() -> int:
     path = EVALS / "results" / f"{args.name or f'{args.approach}-{args.split}'}.jsonl"
     path.parent.mkdir(exist_ok=True)
     if args.approach == "rules":
-        approach: Approach = single.by_rules
+        approach: Approach = answer.by_rules
         path.unlink(missing_ok=True)  # free, and the same every time
     else:
         if args.max_tokens <= 0:
             parser.error("--max-tokens is needed, so that a run cannot use up the daily limit")
         model = llm.Groq(os.environ.get(llm.KEY_VARIABLE, ""), args.model)
 
-        def approach(incident: Incident) -> single.Result:
-            return single.diagnose(incident, model)
+        def approach(incident: Incident) -> answer.Result:
+            return MODEL_APPROACHES[args.approach](incident, model)
 
     rows, stopped = collect(cases, approach, args.runs, path, about, args.max_tokens)
     if stopped:
