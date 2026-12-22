@@ -1,0 +1,40 @@
+{
+ "id": "67b66911b874d0cc",
+ "fault": "flapping_health",
+ "affected_server": "s1",
+ "setup": "fixed",
+ "injected_at": 11.7,
+ "attempt": 0,
+ "longest_stall": 0.196,
+ "plan": {
+  "number": 5,
+  "attempt": 0,
+  "split": "test",
+  "fault": "flapping_health",
+  "setup": "fixed",
+  "rate": 45.4,
+  "later_rate": 53.9,
+  "ramp": 3.5,
+  "start": 11.7,
+  "missing": 0.05,
+  "target": "s1",
+  "delay": 0.0,
+  "error_rate": 0,
+  "flap_down": 4.4,
+  "flap_up": 4.4,
+  "service_time": 0.08,
+  "slots": [
+   4,
+   2,
+   6
+  ],
+  "weights": [
+   2,
+   1,
+   3
+  ],
+  "algorithm": "weighted_round_robin",
+  "servers": 3,
+  "max_servers": 3
+ }
+}

@@ -1,0 +1,32 @@
+{
+ "id": "90742f933d8b8a5b",
+ "fault": "http_500s",
+ "affected_server": "s1",
+ "setup": "scaled",
+ "injected_at": 8.4,
+ "attempt": 1,
+ "longest_stall": 0.068,
+ "plan": {
+  "number": 38,
+  "attempt": 1,
+  "split": "dev",
+  "fault": "http_500s",
+  "setup": "scaled",
+  "rate": 26.4,
+  "later_rate": 33.0,
+  "ramp": 1.7,
+  "start": 8.4,
+  "missing": 0,
+  "target": "s1",
+  "delay": 0.0,
+  "error_rate": 0.62,
+  "flap_down": 0,
+  "flap_up": 0,
+  "service_time": 0.1,
+  "slots": [],
+  "weights": [],
+  "algorithm": "round_robin",
+  "servers": 2,
+  "max_servers": 5
+ }
+}

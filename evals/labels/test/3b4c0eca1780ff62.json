@@ -1,0 +1,32 @@
+{
+ "id": "3b4c0eca1780ff62",
+ "fault": "traffic_spike",
+ "affected_server": null,
+ "setup": "scaled",
+ "injected_at": 14.0,
+ "attempt": 0,
+ "longest_stall": 0.243,
+ "plan": {
+  "number": 51,
+  "attempt": 0,
+  "split": "test",
+  "fault": "traffic_spike",
+  "setup": "scaled",
+  "rate": 31.5,
+  "later_rate": 97.5,
+  "ramp": 4.1,
+  "start": 14.0,
+  "missing": 0,
+  "target": null,
+  "delay": 0.0,
+  "error_rate": 0,
+  "flap_down": 0,
+  "flap_up": 0,
+  "service_time": 0.1,
+  "slots": [],
+  "weights": [],
+  "algorithm": "round_robin",
+  "servers": 2,
+  "max_servers": 6
+ }
+}

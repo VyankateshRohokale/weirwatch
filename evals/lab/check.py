@@ -9,7 +9,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from lab.plan import SETUPS, incidents
+from lab import truth
+from lab.plan import SETUPS, Plan, incidents
 from weirwatch.incident import SUFFIX, Incident, load
 
 EVALS = Path(__file__).parent.parent
@@ -50,6 +51,9 @@ def problems(cases: list[Case]) -> list[str]:
     for case in cases:
         if case.label["id"] != case.incident.id:
             found.append(f"{case.incident.id}: the label belongs to {case.label['id']}")
+        plan = Plan(**case.label["plan"])
+        if why := truth.problem(plan, case.incident, case.label["injected_at"]):
+            found.append(f"{case.incident.id} does not show {plan.fault}: {why}")
         if hint := _HINTS.search(case.incident.model_dump_json()):
             found.append(f"{case.incident.id} contains {hint[0]!r}")
     return found
@@ -73,7 +77,7 @@ SHORTCUTS: dict[str, Callable[[Case], object]] = {
     "always the same answer": lambda case: None,
     "fixed or scaled setup": _setup,
     "whole config": _config,
-    "time of recording, in 10 parts": lambda case: case.label["plan"]["number"] * 10 // 72,
+    "time of recording, by 2 minutes": lambda case: int(case.incident.start.timestamp()) // 120,
 }
 
 

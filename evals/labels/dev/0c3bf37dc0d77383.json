@@ -1,0 +1,40 @@
+{
+ "id": "0c3bf37dc0d77383",
+ "fault": "bad_weights",
+ "affected_server": "s3",
+ "setup": "fixed",
+ "injected_at": 0,
+ "attempt": 0,
+ "longest_stall": 0.004,
+ "plan": {
+  "number": 32,
+  "attempt": 0,
+  "split": "dev",
+  "fault": "bad_weights",
+  "setup": "fixed",
+  "rate": 61.8,
+  "later_rate": 61.8,
+  "ramp": 5.6,
+  "start": 12.2,
+  "missing": 0.05,
+  "target": "s3",
+  "delay": 0.0,
+  "error_rate": 0,
+  "flap_down": 0,
+  "flap_up": 0,
+  "service_time": 0.08,
+  "slots": [
+   6,
+   10,
+   2
+  ],
+  "weights": [
+   3,
+   1,
+   5
+  ],
+  "algorithm": "weighted_round_robin",
+  "servers": 3,
+  "max_servers": 3
+ }
+}

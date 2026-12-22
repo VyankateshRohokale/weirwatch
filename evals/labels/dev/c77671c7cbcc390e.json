@@ -1,0 +1,40 @@
+{
+ "id": "c77671c7cbcc390e",
+ "fault": "healthy",
+ "affected_server": null,
+ "setup": "fixed",
+ "injected_at": 9.7,
+ "attempt": 0,
+ "longest_stall": 0.03,
+ "plan": {
+  "number": 46,
+  "attempt": 0,
+  "split": "dev",
+  "fault": "healthy",
+  "setup": "fixed",
+  "rate": 195.4,
+  "later_rate": 238.9,
+  "ramp": 3.1,
+  "start": 9.7,
+  "missing": 0.05,
+  "target": null,
+  "delay": 0.0,
+  "error_rate": 0,
+  "flap_down": 0,
+  "flap_up": 0,
+  "service_time": 0.03,
+  "slots": [
+   6,
+   10,
+   2
+  ],
+  "weights": [
+   3,
+   5,
+   1
+  ],
+  "algorithm": "weighted_round_robin",
+  "servers": 3,
+  "max_servers": 3
+ }
+}

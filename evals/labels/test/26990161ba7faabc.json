@@ -1,0 +1,32 @@
+{
+ "id": "26990161ba7faabc",
+ "fault": "autoscaler_at_max",
+ "affected_server": null,
+ "setup": "scaled",
+ "injected_at": 10.0,
+ "attempt": 0,
+ "longest_stall": 0.223,
+ "plan": {
+  "number": 2,
+  "attempt": 0,
+  "split": "test",
+  "fault": "autoscaler_at_max",
+  "setup": "scaled",
+  "rate": 34.6,
+  "later_rate": 138.5,
+  "ramp": 0.6,
+  "start": 10.0,
+  "missing": 0,
+  "target": null,
+  "delay": 0.0,
+  "error_rate": 0,
+  "flap_down": 0,
+  "flap_up": 0,
+  "service_time": 0.1,
+  "slots": [],
+  "weights": [],
+  "algorithm": "round_robin",
+  "servers": 2,
+  "max_servers": 3
+ }
+}
