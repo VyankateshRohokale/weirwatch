@@ -4,10 +4,11 @@ Weirwatch investigates incidents of [Loadweir](https://github.com/VyankateshRoho
 an HTTP load balancer. Work in progress.
 
 **Working now:** recording an incident into one file, with secrets removed, and
-[72 test incidents](evals/README.md) with known causes, scoring, and a diagnosis by fixed rules.
+[72 test incidents](evals/README.md) with known causes, scoring, and a diagnosis by fixed rules, shown in the
+terminal or as a web page.
 **Built, but only tested with a fake model so far:** a diagnosis with a language model, in one
 call or step by step.
-**Planned:** tests with a real model, a web page and a demo.
+**Planned:** tests with a real model, and a demo.
 
 ## Record an incident
 
@@ -25,12 +26,18 @@ The recorder only reads. It watches from the moment it starts, so it cannot look
 
 ```sh
 uv run weirwatch diagnose incidents/<id>.json.gz
+uv run weirwatch diagnose incidents/<id>.json.gz --html report.html
 ```
 
 This uses fixed [rules](src/weirwatch/rules.py) and no AI. The answer names a cause, the
 affected server, log lines and metric values as evidence, and a suggested fix. Weirwatch only
 suggests: it never changes anything. The evidence is checked against the incident, which proves
 that it is real but not that it explains the cause.
+
+`--html` also writes a [web page](src/weirwatch/page.py): one file that works offline, with the
+diagnosis, the evidence, requests and response times per server, and each step of a language model.
+It has no JavaScript, and its security policy forbids scripts and requests, because it shows text
+from the log. `--json` prints everything for other programs.
 
 ### With a language model
 
