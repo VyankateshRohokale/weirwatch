@@ -39,10 +39,14 @@ _PATTERNS: list[tuple[re.Pattern[str], str]] = [
 ]
 
 
-def redact_text(text: str) -> str:
-    text = text[:_MAX_SCAN]
+def remove_secrets(text: str) -> str:
     for pattern, replacement in _PATTERNS:
         text = pattern.sub(replacement, text)
+    return text
+
+
+def redact_text(text: str) -> str:
+    text = remove_secrets(text[:_MAX_SCAN])
     if len(text) > MAX_TEXT:
         text = text[:MAX_TEXT] + "[CUT OFF]"
     return text
