@@ -1,0 +1,57 @@
+"""The command line: weirwatch record, weirwatch show."""
+
+import argparse
+import sys
+from collections import Counter
+from pathlib import Path
+
+from weirwatch import incident, recorder
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="weirwatch", description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    record = commands.add_parser("record", help="record a running Loadweir")
+    record.add_argument("--config", type=Path, required=True, help="Loadweir's config file")
+    record.add_argument("--log", type=Path, required=True, help="the file Loadweir logs to")
+    record.add_argument("--metrics", default="http://127.0.0.1:9090/metrics", metavar="URL")
+    record.add_argument("--seconds", type=float, default=60, help="how long (default: 60)")
+    record.add_argument("--every", type=float, default=2, help="seconds between metric samples")
+    record.add_argument("--out", type=Path, default=Path("incidents"), help="folder for the file")
+
+    show = commands.add_parser("show", help="summarize an incident file")
+    show.add_argument("file", type=Path)
+
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "record":
+            source = recorder.Source(args.config, args.log, args.metrics)
+            item = recorder.record(
+                source,
+                args.seconds,
+                args.every,
+                started=lambda: print("recording", file=sys.stderr, flush=True),
+            )
+            print(incident.save(item, args.out))
+        else:
+            print(summary(incident.load(args.file)))
+    except (recorder.RecordError, incident.IncidentError, OSError) as err:
+        print(f"weirwatch: {err}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def summary(item: incident.Incident) -> str:
+    events = Counter(str(line.data.get("event", "(plain text)")) for line in item.logs)
+    failed = sum(sample.error is not None for sample in item.metrics)
+    lines = [
+        f"incident {item.id}",
+        f"  from    {item.start:%Y-%m-%d %H:%M:%S} UTC",
+        f"  length  {(item.end - item.start).total_seconds():.1f} s",
+        f"  metrics {len(item.metrics)} samples, {failed} failed",
+        f"  logs    {len(item.logs)} lines",
+    ]
+    # repr() of a name from the log, so that it cannot send control codes to the terminal
+    lines += [f"    {count:>6} {name!r}" for name, count in events.most_common()]
+    return "\n".join(lines)
