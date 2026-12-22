@@ -1,11 +1,12 @@
 """The command line: weirwatch record, show and diagnose."""
 
 import argparse
+import os
 import sys
 from collections import Counter
 from pathlib import Path
 
-from weirwatch import incident, recorder, rules
+from weirwatch import incident, llm, recorder, single
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -23,8 +24,16 @@ def main(argv: list[str] | None = None) -> int:
     show = commands.add_parser("show", help="summarize an incident file")
     show.add_argument("file", type=Path)
 
-    diagnose = commands.add_parser("diagnose", help="find the cause with fixed rules")
+    diagnose = commands.add_parser("diagnose", help="find the cause of an incident")
     diagnose.add_argument("file", type=Path)
+    diagnose.add_argument(
+        "--with",
+        dest="approach",
+        choices=["rules", "single"],
+        default="rules",
+        help="fixed rules, or one call to a language model, which sends an overview to Groq",
+    )
+    diagnose.add_argument("--model", default=llm.DEFAULT_MODEL)
 
     args = parser.parse_args(argv)
     try:
@@ -40,8 +49,14 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "show":
             print(summary(incident.load(args.file)))
         else:
-            print(rules.diagnose(incident.load(args.file)).model_dump_json(indent=2))
-    except (recorder.RecordError, incident.IncidentError, OSError) as err:
+            item = incident.load(args.file)
+            if args.approach == "rules":
+                result = single.by_rules(item)
+            else:
+                key = os.environ.get(llm.KEY_VARIABLE, "")
+                result = single.diagnose(item, llm.Groq(key, args.model))
+            print(result.model_dump_json(indent=2))
+    except (recorder.RecordError, incident.IncidentError, llm.LLMError, OSError) as err:
         print(f"weirwatch: {err}", file=sys.stderr)
         return 1
     return 0
