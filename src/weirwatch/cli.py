@@ -1,11 +1,11 @@
-"""The command line: weirwatch record, weirwatch show."""
+"""The command line: weirwatch record, show and diagnose."""
 
 import argparse
 import sys
 from collections import Counter
 from pathlib import Path
 
-from weirwatch import incident, recorder
+from weirwatch import incident, recorder, rules
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -23,6 +23,9 @@ def main(argv: list[str] | None = None) -> int:
     show = commands.add_parser("show", help="summarize an incident file")
     show.add_argument("file", type=Path)
 
+    diagnose = commands.add_parser("diagnose", help="find the cause with fixed rules")
+    diagnose.add_argument("file", type=Path)
+
     args = parser.parse_args(argv)
     try:
         if args.command == "record":
@@ -34,8 +37,10 @@ def main(argv: list[str] | None = None) -> int:
                 started=lambda: print("recording", file=sys.stderr, flush=True),
             )
             print(incident.save(item, args.out))
-        else:
+        elif args.command == "show":
             print(summary(incident.load(args.file)))
+        else:
+            print(rules.diagnose(incident.load(args.file)).model_dump_json(indent=2))
     except (recorder.RecordError, incident.IncidentError, OSError) as err:
         print(f"weirwatch: {err}", file=sys.stderr)
         return 1
