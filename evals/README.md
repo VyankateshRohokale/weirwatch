@@ -98,6 +98,20 @@ the development set:
 So these give no useful hint with 27 examples to learn from. A person who reads the config can
 still narrow the faults down, as described under "Two setups".
 
+## Rules on the development set
+
+`uv run python -m lab.score --approach rules` compares an approach with the labels and saves
+every answer in `results/`. The [rules](../src/weirwatch/rules.py) use no AI. They find 27 of 27
+causes and servers on the [development set](results/rules-dev.md), without a false alarm.
+
+**This is not a measure of quality:** the rules were written while looking at these incidents,
+by the author of the faults. The test set has not been used. It gets one final run for all
+approaches together, and `lab.score` refuses it without `--final`.
+
+A better hint came from 12 trial recordings that are not part of the 72: the first version got
+11 right. It took a server that never answered for a fast one, because Loadweir logs
+`server_ms: 0` for it. That is fixed.
+
 ## Limits
 
 - The incidents come from one program on one machine, with simulated servers and traffic.

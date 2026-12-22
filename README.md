@@ -4,8 +4,8 @@ Weirwatch investigates incidents of [Loadweir](https://github.com/VyankateshRoho
 an HTTP load balancer. Work in progress.
 
 **Working now:** recording an incident into one file, with secrets removed, and
-[72 test incidents](evals/README.md) with known causes.
-**Planned:** scoring, rules, and an AI investigator that must show its evidence.
+[72 test incidents](evals/README.md) with known causes, scoring, and a diagnosis by fixed rules.
+**Planned:** an AI investigator that must show its evidence.
 
 ## Record an incident
 
@@ -18,6 +18,17 @@ uv run weirwatch show incidents/<id>.json.gz
 ```
 
 The recorder only reads. It watches from the moment it starts, so it cannot look back.
+
+## Find the cause
+
+```sh
+uv run weirwatch diagnose incidents/<id>.json.gz
+```
+
+This uses fixed [rules](src/weirwatch/rules.py) and no AI. The answer names a cause, the
+affected server, log lines and metric values as evidence, and a suggested fix. Weirwatch only
+suggests: it never changes anything. The evidence is checked against the incident, which proves
+that it is real but not that it explains the cause.
 
 ## The incident file
 
