@@ -1,0 +1,8 @@
+__pycache__/
+.venv/
+.*_cache/
+dist/
+# API keys belong in the environment, never in the repo.
+.env*
+# Recordings; the evaluation set gets its own folder later.
+/incidents/
