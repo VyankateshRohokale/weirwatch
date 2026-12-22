@@ -3,8 +3,9 @@
 Weirwatch investigates incidents of [Loadweir](https://github.com/VyankateshRohokale/loadweir),
 an HTTP load balancer. Work in progress.
 
-**Working now:** recording an incident into one file, with secrets removed.
-**Planned:** test incidents, scoring, rules, and an AI investigator that must show its evidence.
+**Working now:** recording an incident into one file, with secrets removed, and
+[72 test incidents](evals/README.md) with known causes.
+**Planned:** scoring, rules, and an AI investigator that must show its evidence.
 
 ## Record an incident
 

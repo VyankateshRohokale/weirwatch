@@ -68,3 +68,50 @@ Labels are in `labels/`, apart from `incidents/`, and only the scoring reads the
 recorder is never told what was injected. `uv run python -m lab.check` (in `evals/`) checks
 that no incident contains a label, and measures how far one gets by looking only at the
 config or the time of recording.
+
+## What was recorded
+
+72 incidents on 22 December 2026, with Loadweir at commit `4d118b1`, six at a time on one
+laptop. 53 counted at the first attempt. The other 19 needed 39 repeats:
+
+| Why a recording was repeated | Times |
+|---|---:|
+| The test program stalled for over 0.25 s | 34 |
+| A metrics reading failed, so completeness could not be checked | 2 |
+| Log and metrics differed by 22 requests | 1 |
+| `traffic_spike` ended at the maximum, so it was not a spike by definition | 2 |
+
+The stalls came in bursts across all parallel runs, whatever the fault. Their cause is unknown.
+During one burst two runs also had too many open files. No kept incident of the fixed setup
+shows a failed request, retry or health check on a server that was meant to be healthy.
+
+Correct answers on the 45 test incidents **without looking at any log or metric**, learned from
+the development set:
+
+| Looking only at | Correct |
+|---|---:|
+| nothing (always "healthy") | 10 |
+| fixed or scaled setup | 10 |
+| the whole config | 9 |
+| the time of recording | 9 |
+
+So these give no useful hint with 27 examples to learn from. A person who reads the config can
+still narrow the faults down, as described under "Two setups".
+
+## Limits
+
+- The incidents come from one program on one machine, with simulated servers and traffic.
+  Results say little about other systems.
+- Each incident has exactly one fault, and it starts inside the window.
+- In `autoscaler_at_max`, all servers turn unhealthy again and again, because overloaded
+  servers time out. That is how Loadweir reacts, and it makes this fault easy to notice.
+- In two `bad_weights` incidents another server is slow for a while too, because it gets the
+  traffic of the overloaded one.
+
+## Record again
+
+```sh
+cd evals && uv run python -m lab.run --loadweir PATH --out FOLDER
+```
+
+This needs Linux. The plans are the same each time, the timing is not.
