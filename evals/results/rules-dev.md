@@ -1,4 +1,4 @@
-# rules, dev set, 27 incidents
+# rules, dev set, 27 incidents, 1 run(s)
 
 | Measure | Result |
 |---|---:|
@@ -6,6 +6,8 @@
 | Correct cause and server | 27/27 (100%) |
 | False alarms in healthy periods | 0/6 (0%) |
 | Answers "unknown" | 0/27 (0%) |
+| No usable answer from the model | 0/27 (0%) |
+| Answers sent back once | 0/27 (0%) |
 | Invalid evidence | 0/62 (0%) |
 | Seconds per incident, median (highest) | 0.004 (0.010) |
 | Tokens per incident, mean | 0 |

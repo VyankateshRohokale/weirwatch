@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 from typing import Any
 
@@ -5,18 +6,24 @@ import pytest
 
 from lab import score
 from lab.check import load_cases
+from weirwatch import single
+from weirwatch.llm import LLMError, Reply
 
 
 def row(expected: str, given: str, server: str | None = None, **extra: Any) -> dict[str, Any]:
-    answer = {"cause": given, "affected_server": server, "evidence": [1, 2]}
+    diagnosis = {"cause": given, "affected_server": server, "evidence": [1, 2]}
     return {
         "id": "x",
+        "run": 1,
+        "source": "llm",
+        "rejected": [],
         "expected": expected,
         "expected_server": "s1" if expected == "slow_server" else None,
-        "answer": answer,
+        "diagnosis": diagnosis,
         "invalid_evidence": [],
         "seconds": 1,
-        "tokens": 10,
+        "prompt_tokens": 6,
+        "answer_tokens": 4,
     } | extra
 
 
@@ -26,7 +33,7 @@ def test_report_counts_everything() -> None:
             row("slow_server", "slow_server", "s1"),
             row("slow_server", "slow_server", "s2"),
             row("slow_server", "unknown", invalid_evidence=["no line"]),
-            row("no_incident", "slow_server", "s1", seconds=3, tokens=50),
+            row("no_incident", "slow_server", "s1", seconds=3, prompt_tokens=46),
             row("no_incident", "no_incident"),
         ]
     )
@@ -40,7 +47,7 @@ def test_report_counts_everything() -> None:
         "| Tokens per incident, mean | 18 |",
         "| `slow_server` | 2/3 (67%) | 2/3 (67%) |",
         "| `http_500s` | 0/0 | 0/0 |",
-        "- `x`: `unknown` instead of `slow_server`",
+        "- `x`, run 1: `unknown` instead of `slow_server`",
     ):
         assert line in text
 
@@ -51,7 +58,7 @@ def test_approach_sees_only_the_incident() -> None:
 
     def approach(*args: Any) -> Any:
         seen.append(args)
-        return score.APPROACHES["rules"](*args)
+        return single.by_rules(*args)
 
     result = score.run(case, approach, 1)
     assert seen == [(case.incident,)]
@@ -67,3 +74,59 @@ def test_test_set_needs_an_extra_option(
         score.main()
     assert "one final run" in capsys.readouterr().err
     assert not list(tmp_path.iterdir())
+
+
+def test_rules_that_stand_in_for_the_model_are_no_success() -> None:
+    text = score.report([row("slow_server", "slow_server", "s1", source="fallback")])
+    for line in (
+        "| Correct cause | 0/1 (0%) |",
+        "| Correct cause and server | 0/1 (0%) |",
+        "| No usable answer from the model | 1/1 (100%) |",
+        "| Invalid evidence | 0/0 |",
+        "`failed` instead of `slow_server`",
+    ):
+        assert line in text
+
+
+def test_run_stops_at_a_limit_and_goes_on_later(tmp_path: Path) -> None:
+    cases = [case for case in load_cases() if case.split == "dev"][:3]
+    path = tmp_path / "x.jsonl"
+    about = {"model": "m", "version": "1"}
+    asked = []
+
+    class Limited:
+        left = 2
+
+        def ask(self, *_: Any) -> Reply:
+            if self.left == 0:
+                raise LLMError("daily limit", blocked=True)
+            self.left -= 1
+            answer: dict[str, Any] = {
+                "cause": "no_incident",
+                "affected_server": None,
+                "confidence": "low",
+            }
+            answer |= {"evidence": [], "explanation": "", "suggested_fix": ""}
+            return Reply(
+                tool=single.SUBMIT, arguments=json.dumps(answer), prompt_tokens=9, answer_tokens=1
+            )
+
+    model = Limited()
+
+    def approach(incident: Any) -> single.Result:
+        asked.append(incident.id)
+        return single.diagnose(incident, model)
+
+    rows, stopped = score.collect(cases, approach, 1, path, about, 10**9)
+    assert (len(rows), stopped) == (2, "daily limit")
+    model.left = 9
+    rows, stopped = score.collect(cases, approach, 1, path, about, 10**9)
+    assert (len(rows), stopped) == (3, None)
+    ids = [case.incident.id for case in cases]
+    assert asked == [*ids, ids[2]]  # finished ones are not asked again
+
+    rows, stopped = score.collect(cases, approach, 2, path, about, 20)
+    assert len(rows) == 3
+    assert "--max-tokens" in str(stopped)
+    with pytest.raises(SystemExit, match="another question"):
+        score.collect(cases, approach, 1, path, about | {"version": "2"}, 10**9)
