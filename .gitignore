@@ -6,3 +6,5 @@ dist/
 .env*
 # Recordings; the evaluation set gets its own folder later.
 /incidents/
+# The built demo.
+/site/

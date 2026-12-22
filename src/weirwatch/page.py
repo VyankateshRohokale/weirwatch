@@ -76,7 +76,8 @@ _HASH = base64.b64encode(hashlib.sha256(STYLE.encode()).digest()).decode()
 POLICY = f"default-src 'none'; style-src 'sha256-{_HASH}'; base-uri 'none'; form-action 'none'"
 
 
-def html(incident: Incident, result: Result) -> str:
+def html(incident: Incident, result: Result, extra: str = "") -> str:
+    """extra is finished HTML that comes after the diagnosis, for the demo."""
     answer = result.diagnosis
     title = TITLES[answer.cause]
     length = (incident.end - incident.start).total_seconds()
@@ -87,30 +88,35 @@ def html(incident: Incident, result: Result) -> str:
         "Found by": source(result),
     }
     body = [
-        f"<h1>{_text(title)}</h1>",
-        f'<p class="soft">Incident {_text(incident.id)}, '
+        f"<h1>{text(title)}</h1>",
+        f'<p class="soft">Incident {text(incident.id)}, '
         f"{incident.start:%Y-%m-%d %H:%M:%S} UTC, {length:.0f} seconds</p>",
         "<section><h2>Diagnosis</h2>",
-        f"<p>{_text(answer.explanation)}</p><dl>",
-        *[f"<div><dt>{name}</dt><dd>{_text(value)}</dd></div>" for name, value in facts.items()],
+        f"<p>{text(answer.explanation)}</p><dl>",
+        *[f"<div><dt>{name}</dt><dd>{text(value)}</dd></div>" for name, value in facts.items()],
         "</dl></section>",
+        extra,
         "<section><h2>Suggested fix</h2>",
-        f'<p>{_text(answer.suggested_fix)}</p><p class="soft">{ADVICE}</p></section>',
+        f'<p>{text(answer.suggested_fix)}</p><p class="soft">{ADVICE}</p></section>',
         *_evidence(incident, result),
         *_tables(incident, answer.affected_server),
         *_steps(result),
     ]
+    return document(title, "\n".join(body))
+
+
+def document(title: str, body: str) -> str:
     return (
         '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8">'
         f'<meta http-equiv="Content-Security-Policy" content="{escape(POLICY)}">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
-        f"<title>{_text(title)} - Weirwatch</title><style>{STYLE}</style></head>\n<body><main>\n"
-        + "\n".join(body)
+        f"<title>{text(title)} - Weirwatch</title><style>{STYLE}</style></head>\n<body><main>\n"
+        + body
         + "\n</main></body></html>\n"
     )
 
 
-def _text(value: str) -> str:
+def text(value: str) -> str:
     return escape("\n".join(printable(line) for line in value.split("\n")))
 
 
@@ -129,7 +135,7 @@ def _evidence(incident: Incident, result: Result) -> list[str]:
         mark = (
             '<span class="mark bad">Invalid' if problem else '<span class="mark">In the recording'
         )
-        parts.append(f"<li>{mark}</span>: {_text(where)}<code>{_text(problem or what)}</code></li>")
+        parts.append(f"<li>{mark}</span>: {text(where)}<code>{text(problem or what)}</code></li>")
     if result.diagnosis.evidence:
         parts.append("</ul>")
     return [*parts, "</section>"]
@@ -178,16 +184,14 @@ def _table(
     parts += [f'<th scope="col">{n * PERIOD}</th>' for n in range(columns)]
     parts.append("</tr></thead><tbody>")
     for server, row in values.items():
-        name = _text(server) + (" (affected)" if server == affected else "")
+        name = text(server) + (" (affected)" if server == affected else "")
         parts.append(f'<tr><th scope="row" title="{name}">{name}</th>')
         for n, value in enumerate(row):
             if not value:
                 parts.append(f'<td class="none">{"none" if value is None else 0}</td>')
                 continue
             shade = min(SHADES - 1, int(math.log(value / low) / span * SHADES))
-            hint = (
-                f"{_text(server)}, second {n * PERIOD} to {(n + 1) * PERIOD}: {value:,.0f} {unit}"
-            )
+            hint = f"{text(server)}, second {n * PERIOD} to {(n + 1) * PERIOD}: {value:,.0f} {unit}"
             parts.append(f'<td class="s{shade}" title="{hint}">{value:,.0f}</td>')
         parts.append("</tr>")
     return [*parts, "</tbody></table></div>"]
@@ -205,12 +209,12 @@ def _steps(result: Result) -> list[str]:
     for number, step in enumerate(result.steps, start=1):
         arguments = ", ".join(f"{k}={json.dumps(v)}" for k, v in json.loads(step.arguments).items())
         parts.append(
-            f"<li><details><summary>{number}. {_text(step.tool)}({_text(arguments)})</summary>"
-            f"<pre>{_text(step.result)}</pre></details></li>"
+            f"<li><details><summary>{number}. {text(step.tool)}({text(arguments)})</summary>"
+            f"<pre>{text(step.result)}</pre></details></li>"
         )
-    parts += [f"<li>An answer was sent back: {_text(text)}</li>" for text in result.rejected]
+    parts += [f"<li>An answer was sent back: {text(reason)}</li>" for reason in result.rejected]
     if result.failure:
-        parts.append(f"<li>The model failed: {_text(redact_text(result.failure))}</li>")
+        parts.append(f"<li>The model failed: {text(redact_text(result.failure))}</li>")
     else:
         parts.append("<li>The model gave its diagnosis.</li>")
     return [*parts, "</ol></section>"]
