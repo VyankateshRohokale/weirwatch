@@ -28,7 +28,7 @@ select = ["B", "E", "F", "I", "RUF", "S", "SIM", "UP"]
 
 [tool.mypy]
 strict = true
-mypy_path = ["src", "evals"]
+mypy_path = ["src", "evals", "tests"]
 explicit_package_bases = true
 plugins = ["pydantic.mypy"]
 
