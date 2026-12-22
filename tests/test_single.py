@@ -112,7 +112,7 @@ def test_command_line(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     path = str(save(ITEM, tmp_path))
-    assert cli.main(["diagnose", path]) == 0
+    assert cli.main(["diagnose", path, "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["source"] == "rules"
 
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
@@ -122,5 +122,5 @@ def test_command_line(
     monkeypatch.setenv("GROQ_API_KEY", "k")
     monkeypatch.setattr("weirwatch.llm.Groq", lambda key, model: FakeModel(answer()))
     for approach in ("single", "investigator"):
-        assert cli.main(["diagnose", path, "--with", approach, "--model", "m"]) == 0
+        assert cli.main(["diagnose", path, "--with", approach, "--model", "m", "--json"]) == 0
         assert json.loads(capsys.readouterr().out)["source"] == "llm"

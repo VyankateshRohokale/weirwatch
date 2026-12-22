@@ -4,7 +4,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, model_validator
 
-from weirwatch.incident import Incident
+from weirwatch.incident import Incident, LogLine
 
 Cause = Literal[
     "server_killed",
@@ -67,19 +67,29 @@ def invalid_evidence(diagnosis: Diagnosis, incident: Incident) -> list[str]:
 
     An empty list means that the evidence is real, not that it proves the cause.
     """
-    lines = {line.id for line in incident.logs}
-    problems = []
-    for item in diagnosis.evidence:
-        if isinstance(item, LogEvidence):
-            if item.id not in lines:
-                problems.append(f"there is no log line {item.id}")
-            continue
-        actual = metric_value(incident, item.series, item.stat, item.from_second, item.to_second)
-        if actual is None:
-            problems.append(f"{item.series} has no values in that time")
-        elif abs(actual - item.value) > max(0.01, 0.01 * abs(actual)):  # allows for rounding
-            problems.append(f"{item.stat} of {item.series} is {actual:g}, not {item.value:g}")
-    return problems
+    found = (evidence_problem(item, incident) for item in diagnosis.evidence)
+    return [problem for problem in found if problem]
+
+
+def evidence_problem(item: Evidence, incident: Incident) -> str | None:
+    if isinstance(item, LogEvidence):
+        return None if log_line(incident, item.id) else f"there is no log line {item.id}"
+    actual = metric_value(incident, item.series, item.stat, item.from_second, item.to_second)
+    if actual is None:
+        return f"{item.series} has no values in that time"
+    if abs(actual - item.value) > max(0.01, 0.01 * abs(actual)):  # allows for rounding
+        return f"{item.stat} of {item.series} is {actual:g}, not {item.value:g}"
+    return None
+
+
+def log_line(incident: Incident, line_id: str) -> LogLine | None:
+    """Line n has the ID Ln. Incident checks that."""
+    number = line_id.removeprefix("L")
+    if not (number.isascii() and number.isdecimal() and len(number) < 10):
+        return None
+    index = int(number) - 1
+    found = incident.logs[index] if 0 <= index < len(incident.logs) else None
+    return found if found and found.id == line_id else None
 
 
 def metric_value(

@@ -1,4 +1,4 @@
-"""The command line: weirwatch record, show and diagnose."""
+"""Records incidents of Loadweir and finds their likely cause."""
 
 import argparse
 import os
@@ -6,7 +6,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from weirwatch import answer, incident, investigator, llm, recorder, single
+from weirwatch import answer, incident, investigator, llm, page, recorder, report, single
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -33,9 +33,13 @@ def main(argv: list[str] | None = None) -> int:
         default="rules",
         help="fixed rules, or a language model at Groq with one call or step by step",
     )
-    diagnose.add_argument("--model", default=llm.DEFAULT_MODEL)
+    diagnose.add_argument("--model", default=llm.DEFAULT_MODEL, help="default: %(default)s")
+    diagnose.add_argument("--json", action="store_true", help="print everything as JSON")
+    diagnose.add_argument("--html", type=Path, metavar="FILE", help="also write a web page")
 
     args = parser.parse_args(argv)
+    if args.command == "diagnose" and args.html and args.html.suffix != ".html":
+        parser.error("the name of the web page has to end with .html")
     try:
         if args.command == "record":
             source = recorder.Source(args.config, args.log, args.metrics)
@@ -53,10 +57,14 @@ def main(argv: list[str] | None = None) -> int:
             if args.approach == "rules":
                 result = answer.by_rules(item)
             else:
+                print(f"asking {args.model} at Groq", file=sys.stderr, flush=True)
                 key = os.environ.get(llm.KEY_VARIABLE, "")
                 approach = single if args.approach == "single" else investigator
                 result = approach.diagnose(item, llm.Groq(key, args.model))
-            print(result.model_dump_json(indent=2))
+            print(result.model_dump_json(indent=2) if args.json else report.text(item, result))
+            if args.html:
+                args.html.write_text(page.html(item, result), encoding="utf-8")
+                print(f"wrote {args.html}", file=sys.stderr)
     except (recorder.RecordError, incident.IncidentError, llm.LLMError, OSError) as err:
         print(f"weirwatch: {err}", file=sys.stderr)
         return 1

@@ -10,7 +10,7 @@ from collections import Counter, defaultdict
 from statistics import median
 
 from weirwatch.incident import Incident, LogLine
-from weirwatch.redact import redact_dict
+from weirwatch.redact import redact_dict, redact_text
 
 PERIOD = 5  # seconds in one column
 MAX_SERVERS = 12
@@ -48,10 +48,23 @@ def second(incident: Incident, line: LogLine) -> float:
     return (line.time - incident.start).total_seconds()
 
 
-def _requests(incident: Incident, lines: list[LogLine]) -> list[str]:
+def per_period(incident: Incident) -> dict[str, list[list[float]]]:
+    """Return the server_ms of every request, per server and per PERIOD. 0: never answered."""
     length = (incident.end - incident.start).total_seconds()
     columns = max(1, min(60, round(length / PERIOD)))
     cells: dict[str, list[list[float]]] = defaultdict(lambda: [[] for _ in range(columns)])
+    for line in incident.logs:
+        if line.data.get("event") == "request_completed":
+            time = line.data.get("server_ms")
+            column = min(columns - 1, int(second(incident, line) // PERIOD))
+            server = line.data.get("server_id")
+            name = redact_text(server if isinstance(server, str) else to_json(server))
+            cells[name][column].append(float(time) if isinstance(time, int | float) else 0.0)
+    return cells
+
+
+def _requests(incident: Incident, lines: list[LogLine]) -> list[str]:
+    cells = {quote(server): row for server, row in per_period(incident).items()}
     slowest: dict[str, tuple[float, str]] = {}
     failed: dict[tuple[str, str, str], list[LogLine]] = defaultdict(list)
     for line in lines:
@@ -59,7 +72,6 @@ def _requests(incident: Incident, lines: list[LogLine]) -> list[str]:
         server = quote(data.get("server_id"))
         time = data.get("server_ms")
         ms = float(time) if isinstance(time, int | float) else 0.0
-        cells[server][min(columns - 1, int(second(incident, line) // PERIOD))].append(ms)
         if ms > slowest.get(server, (0, ""))[0]:
             slowest[server] = (ms, line.id)
         status = data.get("status")
