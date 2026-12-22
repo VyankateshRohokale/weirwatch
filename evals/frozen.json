@@ -7,7 +7,7 @@
   "src/weirwatch/answer.py": "5ae8c3083764baaf33d8cd07e79e592999971b4773b7dd31ac68e1f2768471f8",
   "src/weirwatch/diagnosis.py": "a6724f8cd385a06fe11c48d3298026304845f15db34e233434c9ccd21cb32c5a",
   "src/weirwatch/incident.py": "c73b52e5261e1b6dbd2b8a1b7433fc316d4802f1110b61062be82e20ff2fb487",
-  "src/weirwatch/investigator.py": "51a1f1c238821011f11a45dcea930a3ffed85e76c99f82b5c6f0982eaf5fc402",
+  "src/weirwatch/investigator.py": "c67d2fa05d38fb7c4a6d408d436e5641215ea66106eede496719870ed8951e93",
   "src/weirwatch/llm.py": "69963a91275c2611e881212ebc287d97eba508764474cbcc98ceb69d3a5534cb",
   "src/weirwatch/overview.py": "6bead1f684e42b00299be45bba7f4b833d7adcd5d2b5dd40072e7eb0b3f611a3",
   "src/weirwatch/redact.py": "64660d296f638ae56448d7095d29c21fe48745ef2184edbf34971b23c370f683",
