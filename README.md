@@ -46,5 +46,5 @@ found. Look at a file before you share it.
 ## Tests
 
 ```sh
-uv run ruff check && uv run mypy src tests && uv run pytest
+uv run ruff check && uv run mypy src tests evals && uv run pytest
 ```
