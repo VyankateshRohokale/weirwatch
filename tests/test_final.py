@@ -4,13 +4,15 @@ from typing import Any
 
 import pytest
 
-from lab import demo, final, frozen
+from lab import demo, final, frozen, repeats
 from lab.check import load_cases
 from lab.saved import Budget, Limits, SavedModel, append, read
 from weirwatch.llm import LLMError
 
 DEV = [case for case in load_cases() if case.split == "dev"][:3]
+AGAIN = [DEV[1].incident.id]
 BIG = 10**9
+SMALL = Limits(3, 25, 8_000, 60_000)
 
 
 class Breaking(final.FakeModel):
@@ -27,7 +29,7 @@ class Breaking(final.FakeModel):
 
 
 def play(folder: Path, model: Any) -> str | None:
-    return final.go(folder, DEV, 2, model, big(folder), "x")
+    return final.go(folder, DEV, AGAIN, model, big(folder), "x")
 
 
 def big(folder: Path) -> Budget:
@@ -43,7 +45,7 @@ def without_time(folder: Path) -> dict[str, Any]:
 
 
 def test_dry_run_keeps_all_limits_and_repeats_nothing(tmp_path: Path) -> None:
-    lines = final.dry_run(final.stand_ins(DEV, 5), 2, Limits(3, 25, 8_000, 60_000), tmp_path)
+    lines = final.dry_run(final.stand_ins(DEV, 5), [f"{AGAIN[0]}-1"], SMALL, tmp_path)
     assert sum(line.startswith("day") for line in lines) > 2
     assert "All limits kept, nothing twice" in lines[-1]
 
@@ -53,7 +55,7 @@ def test_strict_provider_notices_a_broken_limit(
 ) -> None:
     monkeypatch.setattr(Budget, "wait", lambda *_: None)
     with pytest.raises(AssertionError, match="a limit was broken"):
-        final.dry_run(DEV, 1, Limits(), tmp_path)
+        final.dry_run(DEV, AGAIN, Limits(), tmp_path)
 
 
 def test_stop_in_the_middle_of_an_incident_loses_nothing(tmp_path: Path) -> None:
@@ -87,7 +89,7 @@ def test_lost_connection_is_tried_again_and_is_no_wrong_answer(tmp_path: Path) -
     assert offline.asked == 3
     assert len(read(tmp_path / "single.jsonl")) == 1  # only the description of the run
     assert play(tmp_path, final.FakeModel()) is None
-    assert "| No usable answer from the model | 0/6 (0%) |" in (tmp_path / "single.md").read_text()
+    assert "| No usable answer from the model | 0/3 (0%) |" in (tmp_path / "single.md").read_text()
 
 
 def test_trial_stops_without_a_usable_answer(tmp_path: Path) -> None:
@@ -97,9 +99,36 @@ def test_trial_stops_without_a_usable_answer(tmp_path: Path) -> None:
 
 def test_progress_shows_no_quality(tmp_path: Path) -> None:
     play(tmp_path, final.FakeModel())
-    text = final.progress(tmp_path, 3, 2, big(tmp_path))
-    assert "run 1: 3/3, run 2: 3/3" in text
+    text = final.progress(tmp_path, 3, big(tmp_path))
+    assert "main 3/3, repeats 2/10" in text
     assert "orrect" not in text
+
+
+def test_repeats_never_change_the_main_result(tmp_path: Path) -> None:
+    class Changing(final.FakeModel):
+        """Gives another answer as soon as the main run is over."""
+
+        def ask(self, *args: Any) -> Any:
+            reply = super().ask(*args)
+            if (tmp_path / "final.md").exists():
+                reply = reply.model_copy(
+                    update={"arguments": reply.arguments.replace("unknown", "no_incident")}
+                )
+            return reply
+
+    play(tmp_path, Changing())
+    assert "one run per incident" in (tmp_path / "final.md").read_text()
+    single = (tmp_path / "single.md").read_text()
+    assert '| Answers "unknown" | 3/3 (100%) |' in single
+    text = (tmp_path / "repeats.md").read_text()
+    assert text.count("| unknown; no_incident; no_incident | no |") == 2
+    assert text.count("Same cause and server every time: 0 of 1.") == 2
+
+
+def test_saved_list_of_repeats_is_the_drawn_one() -> None:
+    test = {case.incident.id for case in load_cases() if case.split == "test"}
+    assert repeats.saved() == repeats.draw()
+    assert len(set(repeats.saved()) & test) == repeats.COUNT
 
 
 def test_half_written_line_is_removed(tmp_path: Path) -> None:

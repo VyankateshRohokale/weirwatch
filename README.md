@@ -33,8 +33,8 @@ flowchart LR
 
 ## Results
 
-The final test has not run yet. It asks each approach about 45 incidents that were not used for
-building it, and the language model 3 times each.
+The final test has not run yet. **The main result will be 1 run per incident:** each approach
+answers once for each of 45 incidents that were not used for building it.
 
 | | Rules | One question | Step by step |
 |---|---:|---:|---:|
@@ -46,6 +46,13 @@ building it, and the language model 3 times each.
 | Mean tokens per incident | | | |
 
 If the rules beat the language model, it will say so here.
+
+**Do the answers change?** Afterwards, 5 of the 45 incidents are asked 2 more times. They were
+[drawn at random](evals/repeats.json) before the test. This is not part of the numbers above.
+
+| | One question | Step by step |
+|---|---:|---:|
+| Same cause and server all 3 times, of 5 | | |
 
 ## Demo
 

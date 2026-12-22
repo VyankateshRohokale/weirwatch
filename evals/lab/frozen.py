@@ -12,7 +12,8 @@ from pathlib import Path
 from lab.check import EVALS
 
 FILE = EVALS / "frozen.json"
-CODE = ["src/weirwatch/*.py", "evals/lab/final.py", "evals/lab/saved.py", "evals/lab/score.py"]
+CODE = ["src/weirwatch/*.py", "evals/repeats.json"]
+CODE += [f"evals/lab/{name}.py" for name in ("final", "repeats", "saved", "score")]
 UNUSED = {"__init__.py", "cli.py", "page.py", "report.py", "recorder.py"}  # change no answer
 
 

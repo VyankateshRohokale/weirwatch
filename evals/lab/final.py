@@ -5,6 +5,9 @@ uv run python -m lab.final --trial      asks the real model about one developmen
 uv run python -m lab.final              starts the test, or goes on where it stopped
 uv run python -m lab.final --progress   shows how far it is
 
+The main result is one run over all incidents. After it, a few incidents that were drawn before
+are asked again, to see if the answers change. That is reported separately.
+
 It waits for the limits per minute and stops before a limit per day. Start the same command
 again on the next day.
 """
@@ -15,20 +18,18 @@ import os
 import sys
 import tempfile
 import time
-from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from lab import frozen
+from lab import frozen, repeats
 from lab.check import EVALS, Case, load_cases
 from lab.saved import CALLS, DAY, MINUTE, Budget, Limits, SavedModel, read
-from lab.score import MODEL_APPROACHES, Row, collect, measures, report, version
+from lab.score import MODEL_APPROACHES, Row, collect, given_cause, measures, report, version
 from weirwatch import answer, llm
 from weirwatch.incident import Incident
 
 FOLDER = EVALS / "results" / "final"
 MODEL = llm.DEFAULT_MODEL
-RUNS = 3
 NAMES = ["rules", *MODEL_APPROACHES]
 
 
@@ -76,51 +77,87 @@ def try_out(folder: Path, case: Case, model: llm.Model, budget: Budget, freeze: 
 
 
 def go(
-    folder: Path, cases: list[Case], runs: int, model: llm.Model, budget: Budget, freeze: str
+    folder: Path,
+    cases: list[Case],
+    again: list[str],
+    model: llm.Model,
+    budget: Budget,
+    freeze: str,
 ) -> str | None:
     """Do what is missing. Return why it stopped, or None if everything is finished."""
     folder.mkdir(parents=True, exist_ok=True)
     split = cases[0].split
     about = _about("rules", split, freeze)
     collect(cases, answer.by_rules, 1, folder / "rules.jsonl", about, 0)
-    for number in range(1, runs + 1):  # run by run, so that all approaches are compared early
+    chosen = [case for case in cases if case.incident.id in again]
+    if len(chosen) != len(again):
+        raise SystemExit("an incident to repeat is not in the set")
+    for number in range(1, 2 + repeats.AGAIN):  # run 1 is the main one, and finished first
         for name in MODEL_APPROACHES:
             about = _about(name, split, freeze)
-            _, stopped = _ask(folder, name, name, cases, number, about, model, budget)
+            some = cases if number == 1 else chosen
+            _, stopped = _ask(folder, name, name, some, number, about, model, budget)
             if stopped:
                 return stopped
-        write_reports(folder, number, runs)
+        if number == 1:
+            write_main(folder)
+    write_repeats(folder, again)
     return None
 
 
-def write_reports(folder: Path, done: int, runs: int) -> None:
-    """Write one report per approach and a comparison, of the runs that are complete."""
+def write_main(folder: Path) -> None:
+    """Write one report per approach and a comparison. Only run 1 counts."""
     results = {
-        name: [row for row in read(folder / f"{name}.jsonl")[1:] if row["run"] <= done]
+        name: [row for row in read(folder / f"{name}.jsonl")[1:] if row["run"] == 1]
         for name in NAMES
     }
     for name, rows in results.items():
-        (folder / f"{name}.md").write_text(f"# {name}, test set\n\n{report(rows)}")
+        (folder / f"{name}.md").write_text(f"# {name}, main run\n\n{report(rows)}")
     columns = {name: measures(rows) for name, rows in results.items()}
-    lines = [f"# Final test, {done} of {runs} runs of the model", ""]
+    lines = ["# Final test: one run per incident", ""]
     lines += [f"| Measure | {' | '.join(NAMES)} |", "|---|---:|---:|---:|"]
-    for measure in columns[NAMES[-1]]:
-        cells = [columns[name].get(measure, "one run") for name in NAMES]
-        lines.append(f"| {measure} | {' | '.join(cells)} |")
+    lines += [
+        f"| {measure} | {' | '.join(columns[name][measure] for name in NAMES)} |"
+        for measure in columns["rules"]
+    ]
     calls = [row for name in MODEL_APPROACHES for row in read(folder / f"{name}{CALLS}")]
-    failed = sum("no_answer" in row for row in calls if row["run"] <= done)
+    failed = sum("no_answer" in row for row in calls if row["run"] == 1)
     lines += ["", f"Requests without an answer, from limits or lost connections: {failed}."]
     lines += ["They were asked again and are not part of the results."]
     (folder / "final.md").write_text("\n".join(lines) + "\n")
 
 
-def progress(folder: Path, cases: int, runs: int, budget: Budget) -> str:
+def write_repeats(folder: Path, again: list[str]) -> None:
+    """Show if the answers change. Nothing here is part of the main result."""
+    lines = [f"# Repeats: {len(again)} incidents, asked {1 + repeats.AGAIN} times each", ""]
+    lines += ["The first answer is the one of the main run.", ""]
+    for name in MODEL_APPROACHES:
+        rows = [row for row in read(folder / f"{name}.jsonl")[1:] if row["id"] in again]
+        lines += [f"## {name}", "", "| Incident | Correct | Answers | Same |", "|---|---|---|---|"]
+        same = 0
+        for incident in again:
+            found = sorted((r for r in rows if r["id"] == incident), key=lambda r: int(r["run"]))
+            given = [_named(given_cause(r), r["diagnosis"]["affected_server"]) for r in found]
+            right = _named(found[0]["expected"], found[0]["expected_server"])
+            same += len(set(given)) == 1
+            yes = "yes" if len(set(given)) == 1 else "no"
+            lines.append(f"| `{incident}` | {right} | {'; '.join(given)} | {yes} |")
+        lines += ["", f"Same cause and server every time: {same} of {len(again)}.", ""]
+    (folder / "repeats.md").write_text("\n".join(lines))
+
+
+def _named(cause: str, server: str | None) -> str:
+    return cause if cause == "failed" or not server else f"{cause}, {server}"
+
+
+def progress(folder: Path, cases: int, budget: Budget) -> str:
     """Say how far the test is, without saying how good the answers are."""
     lines = []
     for name in MODEL_APPROACHES:
-        done = Counter(row["run"] for row in read(folder / f"{name}.jsonl")[1:])
-        counts = ", ".join(f"run {n}: {done[n]}/{cases}" for n in range(1, runs + 1))
-        lines.append(f"{name:13} {counts}")
+        runs = [row["run"] for row in read(folder / f"{name}.jsonl")[1:]]
+        main_run = runs.count(1)
+        more = repeats.COUNT * repeats.AGAIN
+        lines.append(f"{name:13} main {main_run}/{cases}, repeats {len(runs) - main_run}/{more}")
     calls = [row for path in folder.glob(f"*{CALLS}") for row in read(path)]
     requests, tokens = budget.used()
     limits = budget.limits
@@ -202,55 +239,62 @@ class Clock:
         self.time += seconds
 
 
-def dry_run(cases: list[Case], runs: int, limits: Limits, folder: Path) -> list[str]:
+def dry_run(cases: list[Case], again: list[str], limits: Limits, folder: Path) -> list[str]:
     """Play the test. Each day it is started at the same hour, and read again from the disk."""
     clock = Clock()
     model = FakeModel(clock, limits)
     lines: list[str] = []
-    day, finished = 0, 0
+    day = 0
+    main_day = 0
     while True:
         clock.time = max(clock.time, day * DAY)
         day += 1
-        begin, before, calls = clock.time, model.asked, _calls(folder)
-        stopped = go(folder, cases, runs, model, Budget(folder, limits, clock.now, clock.sleep), "")
-        new = _calls(folder)[len(calls) :]
-        asked = model.asked - before
+        begin, asked, before = clock.time, model.asked, len(_calls(folder))
+        budget = Budget(folder, limits, clock.now, clock.sleep)
+        stopped = go(folder, cases, again, model, budget, "")
         lines.append(
-            f"day {day}: {asked} requests, {sum(row['tokens'] for row in new):,} tokens, "
-            f"{(clock.time - begin) / 60:.0f} minutes"
+            f"day {day}: {model.asked - asked} requests, {_tokens(_calls(folder)[before:]):,} "
+            f"tokens, {(clock.time - begin) / 60:.0f} minutes"
         )
-        rows = {name: read(folder / f"{name}.jsonl")[1:] for name in MODEL_APPROACHES}
-        while finished < runs and all(
-            sum(row["run"] == finished + 1 for row in found) == len(cases)
-            for found in rows.values()
-        ):
-            finished += 1
-            total = _calls(folder)
-            lines.append(
-                f"  {finished} run(s) complete on day {day}, after at most {len(total)} requests "
-                f"and {sum(row['tokens'] for row in total):,} tokens"
-            )
+        if not main_day and (folder / "final.md").exists():
+            main_day = day
         if stopped is None:
             break
-        if not asked:
+        if model.asked == asked:
             raise SystemExit(f"these limits are too small to go on: {stopped}")
-    answered = [(r["file"], r["id"], r["run"], r["call"]) for r in _calls(folder) if "reply" in r]
+    calls = _calls(folder)
+    for text, some in (
+        (f"main run, done on day {main_day}", [row for row in calls if row["run"] == 1]),
+        (f"repeats, done on day {day}", [row for row in calls if row["run"] > 1]),
+        *((name, [r for r in calls if r["file"] == f"{name}{CALLS}"]) for name in MODEL_APPROACHES),
+        ("in total", calls),
+    ):
+        lines.append(f"{text}: {len(some)} requests, {_tokens(some):,} tokens")
+
+    answered = [(r["file"], r["id"], r["run"], r["call"]) for r in calls if "reply" in r]
+    wanted = {(case.incident.id, 1) for case in cases}
+    wanted |= {(incident, 2 + n) for incident in again for n in range(repeats.AGAIN)}
+    rows = [read(folder / f"{name}.jsonl")[1:] for name in MODEL_APPROACHES]
     problems = {
         "a call was answered twice": len(set(answered)) != len(answered),
-        "a request was not saved": len(_calls(folder)) != model.asked,
+        "a request was not saved": len(calls) != model.asked,
         "a failed request is missing": len(answered) + model.failed != model.asked,
-        "a failed request became an answer": any(
-            row["source"] != "llm" for found in rows.values() for row in found
-        ),
+        "a failed request became an answer": any(r["source"] != "llm" for f in rows for r in f),
         "an answer is missing or there twice": any(
-            len(found) != len(cases) * runs
-            or len({(r["id"], r["run"]) for r in found}) != len(found)
-            for found in rows.values()
+            sorted((row["id"], row["run"]) for row in found) != sorted(wanted) for found in rows
         ),
+        "a repeat came before the end of the main run": max(
+            row["time"] for row in calls if row["run"] == 1
+        )
+        > min(row["time"] for row in calls if row["run"] > 1),
     }
     if found := [text for text, wrong in problems.items() if wrong]:
         raise AssertionError(found)
     return [*lines, f"{model.failed} requests failed on purpose. All limits kept, nothing twice."]
+
+
+def _tokens(calls: list[Row]) -> int:
+    return sum(row["tokens"] for row in calls)
 
 
 def _calls(folder: Path) -> list[Row]:
@@ -287,11 +331,13 @@ def main() -> int:
     dev, test = ([case for case in everything if case.split == s] for s in ("dev", "test"))
     if args.dry_run:
         with tempfile.TemporaryDirectory() as folder:
-            print(*dry_run(stand_ins(dev, len(test)), RUNS, limits, Path(folder)), sep="\n")
+            cases = stand_ins(dev, len(test))
+            again = [case.incident.id for case in cases[: repeats.COUNT]]
+            print(*dry_run(cases, again, limits, Path(folder)), sep="\n")
         return 0
     budget = Budget(FOLDER, limits)
     if args.progress:
-        print(progress(FOLDER, len(test), RUNS, budget))
+        print(progress(FOLDER, len(test), budget))
         return 0
     if not args.trial and (found := frozen.changed()):
         parser.error(f"changed since the freeze: {', '.join(found)}")
@@ -304,8 +350,8 @@ def main() -> int:
     print(f"started {time.strftime('%Y-%m-%d %H:%M')}", flush=True)
     stopped = try_out(FOLDER, dev[0], model, budget, freeze)
     if not stopped and not args.trial:
-        stopped = go(FOLDER, test, RUNS, model, budget, freeze)
-    print(progress(FOLDER, len(test), RUNS, budget))
+        stopped = go(FOLDER, test, repeats.saved(), model, budget, freeze)
+    print(progress(FOLDER, len(test), budget))
     if stopped:
         print(f"stopped: {stopped}\nEverything so far is saved. Start the same command again.")
         return 1

@@ -119,15 +119,19 @@ for a failed model count as wrong, not as a success of the model.
 
 ## The final test
 
-All approaches answer the 45 test incidents, the model 3 times each. **It has not run yet.**
+**The main result is 1 run per incident:** each approach answers once for each of the 45 test
+incidents. After that, 5 of them are asked 2 more times, to see if the answers of the model change.
+They were drawn with a fixed seed from the IDs alone and are saved in
+[`repeats.json`](repeats.json). They get their own report and never count for the main result.
+**The test has not run yet.**
 
 ```sh
 uv run python -m lab.final             # start, and go on the next day
 uv run python -m lab.final --progress  # how far it is
 ```
 
-- **Frozen:** the rules, the instructions, all settings, the scoring and the test incidents have
-  checksums in [`frozen.json`](frozen.json). The test refuses to run if one of them changed.
+- **Frozen:** the rules, the instructions, all settings, the scoring, the list of repeats and the test
+  incidents have checksums in [`frozen.json`](frozen.json). The test refuses to run if one of them changed.
 - **No tuning:** the model was never asked before the freeze, so nothing was adjusted to it.
 - **Trial first:** one development incident per approach (`--trial`). If the model gives no usable
   answer there, the test does not touch the test set.
