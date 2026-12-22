@@ -114,21 +114,24 @@ A better hint came from 12 trial recordings that are not part of the 72: the fir
 
 ## Scoring a language model
 
-`--approach single` asks a model once per incident. Answers by the rules that stand in for a
-failed model count as wrong, not as a success of the model.
+`--approach single` asks a model once per incident, and `--approach investigator` lets it look for
+itself. Both get the same definitions and rules for the answer. Answers by the rules that stand in
+for a failed model count as wrong, not as a success of the model.
 
 Free limits are small, so a run needs `--max-tokens` and stops before going over it. Answers are
 saved one by one, and the same command continues later. Answers to a changed question or another
-model are never mixed. `--estimate` shows the size without a key or a request:
+model are never mixed. `--estimate` shows the worst case without a key or a request.
 
-| Run | Calls | Tokens at most, without corrections |
+| Run | Expected tokens | Worst case |
 |---|---:|---:|
-| development set, once | 27 | 134,000 |
-| development set, 3 times | 81 | 402,000 |
-| test set, 3 times | 135 | 668,000 |
+| single, development set once | up to 134,000 | 328,836 |
+| single, test set 3 times | up to 668,000 | 1,641,606 |
+| investigator, development set once | 409,000 | 972,000 |
+| investigator, test set 3 times | 2,045,000 | 4,860,000 |
 
-The estimate assumes 3 characters per token and the longest allowed answer. If every answer
-needed its correction, it would be 2.5 times as much.
+These are estimates, with 3 characters per token. No real model was asked. The expected numbers
+for the investigator assume 4 looks and 400 tokens per answer, which took 15,100 tokens per
+incident with a scripted fake model on the development set.
 
 ## Limits
 

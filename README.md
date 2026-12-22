@@ -5,7 +5,8 @@ an HTTP load balancer. Work in progress.
 
 **Working now:** recording an incident into one file, with secrets removed, and
 [72 test incidents](evals/README.md) with known causes, scoring, and a diagnosis by fixed rules.
-**Built, but only tested with a fake model so far:** a diagnosis with one call to a language model.
+**Built, but only tested with a fake model so far:** a diagnosis with a
+language model, in one call or step by step.
 **Planned:** an AI investigator that must show its evidence.
 
 ## Record an incident
@@ -41,12 +42,23 @@ This sends an [overview](src/weirwatch/overview.py) of the incident to a model a
 [Groq](https://console.groq.com/docs) and asks [one question](src/weirwatch/single.py). The key
 comes from the environment variable `GROQ_API_KEY`.
 
+With `--with investigator`, the model gets only a short brief and looks for itself. The
+[loop](src/weirwatch/investigator.py) is written here, without a framework: the model picks one of
+four [tools](src/weirwatch/tools.py), the code runs it and sends back the result, until the model
+gives its answer. The tools search the log, read a metric, compare the servers and list the scaling
+events. The result shows every step.
+
+- **Limits:** 6 looks, then the model has to answer. At most 36,000 tokens and 180 seconds of
+  thinking per incident. The code enforces this, not the instructions.
+- **Read-only:** the tools see one recording in memory. None can open a file, use the network or
+  start a program.
 - **Size:** a recording can have a million tokens. The overview has a few thousand. It counts and
   groups, and does not judge.
 - **Privacy:** secrets are removed when recording, in the overview, and once more before sending.
   Server names, error texts and the config do leave your computer.
 - **Untrusted logs:** text from the log cannot leave its line or close the data block. The model
-  can only fill in a form. Nothing it says is run.
+  can only fill in a form or use the four tools. Nothing it says is run. This limits the damage
+  but cannot stop a model from being fooled: a wrong answer that cites real log lines gets through.
 - **Mistakes:** an answer with the wrong form or invalid evidence is sent back once. Invalid
   evidence that remains is listed in the result.
 - **Failures:** there is a time limit, at most 3 attempts, and a longer pause after each. Then the
