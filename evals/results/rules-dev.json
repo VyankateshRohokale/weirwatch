@@ -1,0 +1,754 @@
+[
+ {
+  "id": "0c2381b09104d83b",
+  "run": 1,
+  "expected": "server_killed",
+  "expected_server": "s1",
+  "answer": {
+   "cause": "server_killed",
+   "affected_server": "s1",
+   "confidence": "high",
+   "evidence": [
+    {
+     "kind": "log",
+     "id": "L446"
+    },
+    {
+     "kind": "log",
+     "id": "L447"
+    },
+    {
+     "kind": "log",
+     "id": "L450"
+    }
+   ],
+   "explanation": "s1 refused 17 connections, so nothing listens there any more.",
+   "suggested_fix": "Restart s1 and find out why it stopped."
+  },
+  "invalid_evidence": [],
+  "seconds": 0.0014,
+  "tokens": 0
+ },
+ {
+  "id": "0c3bf37dc0d77383",
+  "run": 1,
+  "expected": "bad_weights",
+  "expected_server": "s3",
+  "answer": {
+   "cause": "bad_weights",
+   "affected_server": "s3",
+   "confidence": "medium",
+   "evidence": [
+    {
+     "kind": "log",
+     "id": "L2243"
+    },
+    {
+     "kind": "log",
+     "id": "L2259"
+    },
+    {
+     "kind": "log",
+     "id": "L2850"
+    }
+   ],
+   "explanation": "Half of the answers of s3 take over 1213 ms, others 81 ms. It was slow from the start and has the highest weight.",
+   "suggested_fix": "Lower the weight of s3 to match what it can handle."
+  },
+  "invalid_evidence": [],
+  "seconds": 0.0029,
+  "tokens": 0
+ },
+ {
+  "id": "0eb87a60d0279826",
+  "run": 1,
+  "expected": "no_incident",
+  "expected_server": null,
+  "answer": {
+   "cause": "no_incident",
+   "affected_server": null,
+   "confidence": "high",
+   "evidence": [],
+   "explanation": "No failures, slow servers or large changes in traffic.",
+   "suggested_fix": "Nothing to do."
+  },
+  "invalid_evidence": [],
+  "seconds": 0.0012,
+  "tokens": 0
+ },
+ {
+  "id": "19612a1df6c116aa",
+  "run": 1,
+  "expected": "slow_server",
+  "expected_server": "s3",
+  "answer": {
+   "cause": "slow_server",
+   "affected_server": "s3",
+   "confidence": "high",
+   "evidence": [
+    {
+     "kind": "log",
+     "id": "L3236"
+    },
+    {
+     "kind": "log",
+     "id": "L2761"
+    },
+    {
+     "kind": "log",
+     "id": "L3238"
+    }
+   ],
+   "explanation": "Half of the answers of s3 take over 1763 ms, others 82 ms.",
+   "suggested_fix": "Take s3 out of rotation and look for what slows it down."
+  },
+  "invalid_evidence": [],
+  "seconds": 0.0031,
+  "tokens": 0
+ },
+ {
+  "id": "1cc4105da29e4579",
+  "run": 1,
+  "expected": "no_incident",
+  "expected_server": null,
+  "answer": {
+   "cause": "no_incident",
+   "affected_server": null,
+   "confidence": "high",
+   "evidence": [],
+   "explanation": "No failures, slow servers or large changes in traffic.",
+   "suggested_fix": "Nothing to do."
+  },
+  "invalid_evidence": [],
+  "seconds": 0.0014,
+  "tokens": 0
+ },
+ {
+  "id": "2d276b46e9ba1438",
+  "run": 1,
+  "expected": "traffic_spike",
+  "expected_server": null,
+  "answer": {
+   "cause": "traffic_spike",
+   "affected_server": null,
+   "confidence": "high",
+   "evidence": [
+    {
+     "kind": "log",
+     "id": "L422"
+    },
+    {
+     "kind": "log",
+     "id": "L1138"
+    },
+    {
+     "kind": "log",
+     "id": "L2025"
+    },
+    {
+     "kind": "metric",
+     "series": "loadweir_requests_total{code=\"200\"}",
+     "stat": "increase",
+     "from_second": 0.0,
+     "to_second": 8.0,
+     "value": 197.0
+    },
+    {
+     "kind": "metric",
+     "series": "loadweir_requests_total{code=\"200\"}",
+     "stat": "increase",
+     "from_second": 37.000155,
+     "to_second": 45.000155,
+     "value": 780.0
+    }
+   ],
+   "explanation": "Traffic grew from 279 to 1031 requests in 8 seconds. The autoscaler added 4 servers and still has room.",
+   "suggested_fix": "Nothing urgent: the autoscaler has room. Check if the traffic is expected."
+  },
+  "invalid_evidence": [],
+  "seconds": 0.0035,
+  "tokens": 0
+ },
+ {
+  "id": "3318e7b07f9da8ed",
+  "run": 1,
+  "expected": "autoscaler_at_max",
+  "expected_server": null,
+  "answer": {
+   "cause": "autoscaler_at_max",
+   "affected_server": null,
+   "confidence": "high",
+   "evidence": [
+    {
+     "kind": "log",
+     "id": "L4321"
+    }
+   ],
+   "explanation": "Traffic grew from 195 to 1998 requests in 8 seconds. The autoscaler wanted more servers but is at its maximum.",
+   "suggested_fix": "Raise autoscale.max, or limit the traffic."
+  },
+  "invalid_evidence": [],
+  "seconds": 0.0067,
+  "tokens": 0
+ },
+ {
+  "id": "39fc1e5a895fa837",
+  "run": 1,
+  "expected": "bad_weights",
+  "expected_server": "s1",
+  "answer": {
+   "cause": "bad_weights",
+   "affected_server": "s1",
+   "confidence": "medium",
+   "evidence": [
+    {
+     "kind": "log",
+     "id": "L2153"
+    },
+    {
+     "kind": "log",
+     "id": "L2165"
+    },
+    {
+     "kind": "log",
+     "id": "L2118"
+    }
+   ],
+   "explanation": "Half of the answers of s1 take over 1258 ms, others 81 ms. It was slow from the start and has the highest weight.",
+   "suggested_fix": "Lower the weight of s1 to match what it can handle."
+  },
+  "invalid_evidence": [],
+  "seconds": 0.003,
+  "tokens": 0
+ },
+ {
+  "id": "3bba6fca3d7989bb",
+  "run": 1,
+  "expected": "no_incident",
+  "expected_server": null,
+  "answer": {
+   "cause": "no_incident",
+   "affected_server": null,
+   "confidence": "high",
+   "evidence": [],
+   "explanation": "No failures, slow servers or large changes in traffic.",
+   "suggested_fix": "Nothing to do."
+  },
+  "invalid_evidence": [],
+  "seconds": 0.0047,
+  "tokens": 0
+ },
+ {
+  "id": "412292b695404b80",
+  "run": 1,
+  "expected": "http_500s",
+  "expected_server": "s1",
+  "answer": {
+   "cause": "http_500s",
+   "affected_server": "s1",
+   "confidence": "high",
+   "evidence": [
+    {
+     "kind": "log",
+     "id": "L497"
+    },
+    {
+     "kind": "log",
+     "id": "L499"
+    },
+    {
+     "kind": "log",
+     "id": "L501"
+    }
+   ],
+   "explanation": "s1 sent 130 of the 130 answers with status 500.",
+   "suggested_fix": "Read the application log of s1, or roll back its last change."
+  },
+  "invalid_evidence": [],
+  "seconds": 0.0012,
+  "tokens": 0
+ },
+ {
+  "id": "43cafabe1fb2e045",
+  "run": 1,
+  "expected": "flapping_health",
+  "expected_server": "s2",
+  "answer": {
+   "cause": "flapping_health",
+   "affected_server": "s2",
+   "confidence": "high",
+   "evidence": [
+    {
+     "kind": "log",
+     "id": "L2666"
+    },
+    {
+     "kind": "log",
+     "id": "L4627"
+    },
+    {
+     "kind": "log",
+     "id": "L6853"
+    }
+   ],
+   "explanation": "Health checks made s2 unhealthy 4 times, and it came back in between.",
+   "suggested_fix": "Check why the health check of s2 fails while other answers are fine."
+  },
+  "invalid_evidence": [],
+  "seconds": 0.0071,
+  "tokens": 0
+ },
+ {
+  "id": "4f82b0acf3114a19",
+  "run": 1,
+  "expected": "flapping_health",
+  "expected_server": "s3",
+  "answer": {
+   "cause": "flapping_health",
+   "affected_server": "s3",
+   "confidence": "high",
+   "evidence": [
+    {
+     "kind": "log",
+     "id": "L3616"
+    },
+    {
+     "kind": "log",
+     "id": "L6071"
+    },
+    {
+     "kind": "log",
+     "id": "L8670"
+    }
+   ],
+   "explanation": "Health checks made s3 unhealthy 4 times, and it came back in between.",
+   "suggested_fix": "Check why the health check of s3 fails while other answers are fine."
+  },
+  "invalid_evidence": [],
+  "seconds": 0.0086,
+  "tokens": 0
+ },
+ {
+  "id": "6948d37711504c29",
+  "run": 1,
+  "expected": "autoscaler_at_max",
+  "expected_server": null,
+  "answer": {
+   "cause": "autoscaler_at_max",
+   "affected_server": null,
+   "confidence": "high",
+   "evidence": [
+    {
+     "kind": "log",
+     "id": "L508"
+    }
+   ],
+   "explanation": "Traffic grew from 202 to 1172 requests in 8 seconds. The autoscaler wanted more servers but is at its maximum.",
+   "suggested_fix": "Raise autoscale.max, or limit the traffic."
+  },
+  "invalid_evidence": [],
+  "seconds": 0.0042,
+  "tokens": 0
+ },
+ {
+  "id": "71961e84ccc08e4e",
+  "run": 1,
+  "expected": "flapping_health",
+  "expected_server": "s2",
+  "answer": {
+   "cause": "flapping_health",
+   "affected_server": "s2",
+   "confidence": "high",
+   "evidence": [
+    {
+     "kind": "log",
+     "id": "L3148"
+    },
+    {
+     "kind": "log",
+     "id": "L4900"
+    },
+    {
+     "kind": "log",
+     "id": "L6909"
+    }
+   ],
+   "explanation": "Health checks made s2 unhealthy 4 times, and it came back in between.",
+   "suggested_fix": "Check why the health check of s2 fails while other answers are fine."
+  },
+  "invalid_evidence": [],
+  "seconds": 0.0072,
+  "tokens": 0
+ },
+ {
+  "id": "8439ff51d4c5ad7f",
+  "run": 1,
+  "expected": "traffic_spike",
+  "expected_server": null,
+  "answer": {
+   "cause": "traffic_spike",
+   "affected_server": null,
+   "confidence": "high",
+   "evidence": [
+    {
+     "kind": "log",
+     "id": "L497"
+    },
+    {
+     "kind": "log",
+     "id": "L1160"
+    },
+    {
+     "kind": "log",
+     "id": "L1917"
+    },
+    {
+     "kind": "metric",
+     "series": "loadweir_requests_total{code=\"200\"}",
+     "stat": "increase",
+     "from_second": 0.0,
+     "to_second": 8.0,
+     "value": 225.0
+    },
+    {
+     "kind": "metric",
+     "series": "loadweir_requests_total{code=\"200\"}",
+     "stat": "increase",
+     "from_second": 37.000542,
+     "to_second": 45.000542,
+     "value": 756.0
+    }
+   ],
+   "explanation": "Traffic grew from 315 to 996 requests in 8 seconds. The autoscaler added 3 servers and still has room.",
+   "suggested_fix": "Nothing urgent: the autoscaler has room. Check if the traffic is expected."
+  },
+  "invalid_evidence": [],
+  "seconds": 0.0033,
+  "tokens": 0
+ },
+ {
+  "id": "90742f933d8b8a5b",
+  "run": 1,
+  "expected": "http_500s",
+  "expected_server": "s1",
+  "answer": {
+   "cause": "http_500s",
+   "affected_server": "s1",
+   "confidence": "high",
+   "evidence": [
+    {
+     "kind": "log",
+     "id": "L211"
+    },
+    {
+     "kind": "log",
+     "id": "L213"
+    },
+    {
+     "kind": "log",
+     "id": "L215"
+    }
+   ],
+   "explanation": "s1 sent 147 of the 147 answers with status 500.",
+   "suggested_fix": "Read the application log of s1, or roll back its last change."
+  },
+  "invalid_evidence": [],
+  "seconds": 0.001,
+  "tokens": 0
+ },
+ {
+  "id": "a917b1352c228e9f",
+  "run": 1,
+  "expected": "slow_server",
+  "expected_server": "s1",
+  "answer": {
+   "cause": "slow_server",
+   "affected_server": "s1",
+   "confidence": "high",
+   "evidence": [
+    {
+     "kind": "log",
+     "id": "L920"
+    },
+    {
+     "kind": "log",
+     "id": "L1550"
+    },
+    {
+     "kind": "log",
+     "id": "L1518"
+    }
+   ],
+   "explanation": "Half of the answers of s1 take over 805 ms, others 101 ms.",
+   "suggested_fix": "Take s1 out of rotation and look for what slows it down."
+  },
+  "invalid_evidence": [],
+  "seconds": 0.0015,
+  "tokens": 0
+ },
+ {
+  "id": "b35deb827524573a",
+  "run": 1,
+  "expected": "bad_weights",
+  "expected_server": "s3",
+  "answer": {
+   "cause": "bad_weights",
+   "affected_server": "s3",
+   "confidence": "medium",
+   "evidence": [
+    {
+     "kind": "log",
+     "id": "L7477"
+    },
+    {
+     "kind": "log",
+     "id": "L7773"
+    },
+    {
+     "kind": "log",
+     "id": "L9761"
+    }
+   ],
+   "explanation": "Half of the answers of s3 take over 1016 ms, others 31 ms. It was slow from the start and has the highest weight.",
+   "suggested_fix": "Lower the weight of s3 to match what it can handle."
+  },
+  "invalid_evidence": [],
+  "seconds": 0.0104,
+  "tokens": 0
+ },
+ {
+  "id": "b737cd696335fc0d",
+  "run": 1,
+  "expected": "traffic_spike",
+  "expected_server": null,
+  "answer": {
+   "cause": "traffic_spike",
+   "affected_server": null,
+   "confidence": "high",
+   "evidence": [
+    {
+     "kind": "log",
+     "id": "L420"
+    },
+    {
+     "kind": "log",
+     "id": "L1043"
+    },
+    {
+     "kind": "metric",
+     "series": "loadweir_requests_total{code=\"200\"}",
+     "stat": "increase",
+     "from_second": 0.0,
+     "to_second": 8.0,
+     "value": 178.0
+    },
+    {
+     "kind": "metric",
+     "series": "loadweir_requests_total{code=\"200\"}",
+     "stat": "increase",
+     "from_second": 37.000136,
+     "to_second": 45.000136,
+     "value": 656.0
+    }
+   ],
+   "explanation": "Traffic grew from 246 to 860 requests in 8 seconds. The autoscaler added 2 servers and still has room.",
+   "suggested_fix": "Nothing urgent: the autoscaler has room. Check if the traffic is expected."
+  },
+  "invalid_evidence": [],
+  "seconds": 0.0043,
+  "tokens": 0
+ },
+ {
+  "id": "c77671c7cbcc390e",
+  "run": 1,
+  "expected": "no_incident",
+  "expected_server": null,
+  "answer": {
+   "cause": "no_incident",
+   "affected_server": null,
+   "confidence": "high",
+   "evidence": [],
+   "explanation": "No failures, slow servers or large changes in traffic.",
+   "suggested_fix": "Nothing to do."
+  },
+  "invalid_evidence": [],
+  "seconds": 0.0096,
+  "tokens": 0
+ },
+ {
+  "id": "c788c945a0b8a060",
+  "run": 1,
+  "expected": "no_incident",
+  "expected_server": null,
+  "answer": {
+   "cause": "no_incident",
+   "affected_server": null,
+   "confidence": "high",
+   "evidence": [],
+   "explanation": "No failures, slow servers or large changes in traffic.",
+   "suggested_fix": "Nothing to do."
+  },
+  "invalid_evidence": [],
+  "seconds": 0.0032,
+  "tokens": 0
+ },
+ {
+  "id": "cb559868139fe3ad",
+  "run": 1,
+  "expected": "server_killed",
+  "expected_server": "s1",
+  "answer": {
+   "cause": "server_killed",
+   "affected_server": "s1",
+   "confidence": "high",
+   "evidence": [
+    {
+     "kind": "log",
+     "id": "L351"
+    },
+    {
+     "kind": "log",
+     "id": "L353"
+    },
+    {
+     "kind": "log",
+     "id": "L354"
+    }
+   ],
+   "explanation": "s1 refused 16 connections, so nothing listens there any more.",
+   "suggested_fix": "Restart s1 and find out why it stopped."
+  },
+  "invalid_evidence": [],
+  "seconds": 0.0013,
+  "tokens": 0
+ },
+ {
+  "id": "d395b4ff193d7d4a",
+  "run": 1,
+  "expected": "server_killed",
+  "expected_server": "s3",
+  "answer": {
+   "cause": "server_killed",
+   "affected_server": "s3",
+   "confidence": "high",
+   "evidence": [
+    {
+     "kind": "log",
+     "id": "L2742"
+    },
+    {
+     "kind": "log",
+     "id": "L2743"
+    },
+    {
+     "kind": "log",
+     "id": "L2745"
+    }
+   ],
+   "explanation": "s3 refused 38 connections, so nothing listens there any more.",
+   "suggested_fix": "Restart s3 and find out why it stopped."
+  },
+  "invalid_evidence": [],
+  "seconds": 0.0077,
+  "tokens": 0
+ },
+ {
+  "id": "ef19e574baceb64f",
+  "run": 1,
+  "expected": "no_incident",
+  "expected_server": null,
+  "answer": {
+   "cause": "no_incident",
+   "affected_server": null,
+   "confidence": "high",
+   "evidence": [],
+   "explanation": "No failures, slow servers or large changes in traffic.",
+   "suggested_fix": "Nothing to do."
+  },
+  "invalid_evidence": [],
+  "seconds": 0.0014,
+  "tokens": 0
+ },
+ {
+  "id": "f1ddd625c6c04eb9",
+  "run": 1,
+  "expected": "slow_server",
+  "expected_server": "s2",
+  "answer": {
+   "cause": "slow_server",
+   "affected_server": "s2",
+   "confidence": "high",
+   "evidence": [
+    {
+     "kind": "log",
+     "id": "L6429"
+    },
+    {
+     "kind": "log",
+     "id": "L5148"
+    },
+    {
+     "kind": "log",
+     "id": "L5101"
+    }
+   ],
+   "explanation": "Half of the answers of s2 take over 1572 ms, others 51 ms.",
+   "suggested_fix": "Take s2 out of rotation and look for what slows it down."
+  },
+  "invalid_evidence": [],
+  "seconds": 0.0067,
+  "tokens": 0
+ },
+ {
+  "id": "f50f925b126ccbaa",
+  "run": 1,
+  "expected": "autoscaler_at_max",
+  "expected_server": null,
+  "answer": {
+   "cause": "autoscaler_at_max",
+   "affected_server": null,
+   "confidence": "high",
+   "evidence": [
+    {
+     "kind": "log",
+     "id": "L3350"
+    }
+   ],
+   "explanation": "Traffic grew from 260 to 1893 requests in 8 seconds. The autoscaler wanted more servers but is at its maximum.",
+   "suggested_fix": "Raise autoscale.max, or limit the traffic."
+  },
+  "invalid_evidence": [],
+  "seconds": 0.0076,
+  "tokens": 0
+ },
+ {
+  "id": "fb8078a16c7991a7",
+  "run": 1,
+  "expected": "http_500s",
+  "expected_server": "s1",
+  "answer": {
+   "cause": "http_500s",
+   "affected_server": "s1",
+   "confidence": "high",
+   "evidence": [
+    {
+     "kind": "log",
+     "id": "L866"
+    },
+    {
+     "kind": "log",
+     "id": "L881"
+    },
+    {
+     "kind": "log",
+     "id": "L887"
+    }
+   ],
+   "explanation": "s1 sent 222 of the 222 answers with status 500.",
+   "suggested_fix": "Read the application log of s1, or roll back its last change."
+  },
+  "invalid_evidence": [],
+  "seconds": 0.0055,
+  "tokens": 0
+ }
+]
