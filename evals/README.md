@@ -122,23 +122,26 @@ for a failed model count as wrong, not as a success of the model.
 All approaches answer the 45 test incidents, the model 3 times each. **It has not run yet.**
 
 ```sh
-uv run python -m lab.final --tokens-per-day N --requests-per-day N
+uv run python -m lab.final             # start, and go on the next day
+uv run python -m lab.final --progress  # how far it is
 ```
 
 - **Frozen:** the rules, the instructions, all settings, the scoring and the test incidents have
   checksums in [`frozen.json`](frozen.json). The test refuses to run if one of them changed.
 - **No tuning:** the model was never asked before the freeze, so nothing was adjusted to it.
-- **Trial first:** one development incident per approach. If the model gives no usable answer
-  there, the test stops before it touches the test set.
-- **Daily limits:** it stops before a limit is reached, counted over the last 24 hours. The same
-  command continues later.
+- **Trial first:** one development incident per approach (`--trial`). If the model gives no usable
+  answer there, the test does not touch the test set.
+- **Limits per minute:** it waits until the last 60 seconds leave enough room. No question is
+  larger than 5,300 tokens by the estimate of the code, plus 2,500 for the answer.
+- **Limits per day:** it counts the last 24 hours and stops before a limit is reached.
 - **Nothing twice:** every reply is saved at once. An investigation that stopped halfway goes on
   from the saved replies, without asking again.
-- **Lost connections:** they stop the test and are not counted as wrong answers. The report says
-  how often that happened.
+- **Limits and lost connections are no wrong answers:** the request is repeated. After 3 attempts
+  the test stops, and goes on with the same incident later. The report says how often that
+  happened.
 
-`--dry-run` plays all of it with a fake model on the development set, with a clock that jumps to
-the next day at each stop. `--estimate` shows the upper bound. Neither needs a key or the network.
+`--dry-run` plays all of it on development incidents, with a fake clock and a fake provider that
+checks the limits by itself and fails some requests on purpose. It needs no key and no network.
 
 ## Limits
 
