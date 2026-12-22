@@ -19,6 +19,7 @@ KEY_VARIABLE = "GROQ_API_KEY"
 
 MAX_ATTEMPTS = 3
 MAX_ANSWER_TOKENS = 2_500  # includes the model's hidden reasoning
+MAX_QUESTION = 5_300  # tokens; with the answer it stays below the 8,000 a minute of the free plan
 MAX_RESPONSE_BYTES = 1_000_000
 MAX_WAIT = 90  # seconds; a longer wait means that the daily limit is used up
 
@@ -31,12 +32,16 @@ class LLMError(Exception):
 
     blocked: asking about another incident would fail too.
     temporary: the connection or the provider failed, and the same question may work later.
+    wait: how many seconds the provider asked to wait.
     """
 
-    def __init__(self, message: str, blocked: bool = False, temporary: bool = False) -> None:
+    def __init__(
+        self, message: str, blocked: bool = False, temporary: bool = False, wait: float = 0
+    ) -> None:
         super().__init__(message)
         self.blocked = blocked
         self.temporary = temporary
+        self.wait = wait
 
 
 class Reply(BaseModel):
@@ -73,6 +78,7 @@ class Groq:
         timeout: float = 60,
         connect: Callable[[float], http.client.HTTPConnection] = _connect,
         sleep: Callable[[float], None] = time.sleep,
+        attempts: int = MAX_ATTEMPTS,
     ) -> None:
         self._key = key.strip()
         if not re.fullmatch(r"[!-~]+", self._key):
@@ -81,6 +87,7 @@ class Groq:
         self._timeout = timeout
         self._connect = connect
         self._sleep = sleep
+        self._attempts = attempts
         self._tokens_left: float | None = None
         self._reset_at = 0.0
 
@@ -98,8 +105,8 @@ class Groq:
         }
         data = json.dumps(body).encode()
         self._pace(estimate_tokens(data.decode()) + MAX_ANSWER_TOKENS)
-        problem = ""
-        for attempt in range(MAX_ATTEMPTS):
+        problem, asked_wait = "", 0.0
+        for attempt in range(self._attempts):
             wait = 2**attempt * random.uniform(1, 2)  # noqa: S311 - not for security
             begin = time.monotonic()
             try:
@@ -116,14 +123,17 @@ class Groq:
                     # The model wrote a call that does not fit the tool. That is its mistake.
                     return Reply(error=message, seconds=time.monotonic() - begin)
                 if status == 429:
-                    wait = max(wait, _seconds(headers.get("retry-after")) or 0)
+                    asked_wait = _seconds(headers.get("retry-after")) or 0
+                    wait = max(wait, asked_wait)
                     if wait > MAX_WAIT:
                         raise LLMError(f"limit reached, {problem}", blocked=True)
-                elif status < 500:
+                elif status < 500 and status != 408:
                     raise LLMError(problem, blocked=status in (401, 403, 404, 413))
-            if attempt + 1 < MAX_ATTEMPTS:
+            if attempt + 1 < self._attempts:
                 self._sleep(wait)
-        raise LLMError(f"gave up after {MAX_ATTEMPTS} attempts, {problem}", temporary=True)
+        raise LLMError(
+            f"gave up after {self._attempts} attempts, {problem}", temporary=True, wait=asked_wait
+        )
 
     def _send(self, data: bytes) -> tuple[int, dict[str, str], bytes]:
         deadline = time.monotonic() + self._timeout

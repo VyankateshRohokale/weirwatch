@@ -4,12 +4,12 @@ from typing import Any
 
 import pytest
 from fake_model import ITEM, FakeModel, answer
-from helpers import Event, build
+from helpers import Event, build, requests
 
-from weirwatch import cli, single
+from weirwatch import cli, investigator, single
 from weirwatch.answer import submit_tool
 from weirwatch.incident import save
-from weirwatch.llm import LLMError, Reply, estimate_tokens
+from weirwatch.llm import MAX_QUESTION, LLMError, Reply, estimate_tokens
 from weirwatch.overview import overview
 
 
@@ -124,3 +124,28 @@ def test_command_line(
     for approach in ("single", "investigator"):
         assert cli.main(["diagnose", path, "--with", approach, "--model", "m", "--json"]) == 0
         assert json.loads(capsys.readouterr().out)["source"] == "llm"
+
+
+def test_no_question_is_larger_than_the_limit() -> None:
+    """Also with a hostile log, a rejected answer of full length, and in both approaches."""
+    noise: list[Event] = [
+        (n / 50, {"event": f'"\\{n}' * 40, "error": f"{n}\\" * 90, "server_id": f"s{n}" * 30})
+        for n in range(2_000)
+    ]
+    item = build(
+        [*noise, *requests("s1", 20)], {f'm{n}{{a="{"b" * 150}"}}': [n] for n in range(99)}
+    )
+    long = {
+        "explanation": '"\\' * 900,
+        "suggested_fix": '"\\' * 900,
+        "evidence": [{"kind": "log", "id": "L99999"}] * 20,
+    }
+    look = Reply(tool="search_logs", arguments='{"limit": 15}', prompt_tokens=1, answer_tokens=1)
+    metrics = Reply(tool="query_metric", arguments='{"series": "m"}')
+    model = FakeModel(answer(long), answer(long))
+    single.diagnose(item, model)
+    other = FakeModel(*[look, metrics] * 3, answer(long), answer(long))
+    investigator.diagnose(item, other)
+    assert len(model.sizes) == 2
+    assert len(other.sizes) == 8
+    assert max(model.sizes + other.sizes) <= MAX_QUESTION

@@ -17,7 +17,16 @@ from weirwatch.answer import (
 )
 from weirwatch.diagnosis import Diagnosis
 from weirwatch.incident import Incident
-from weirwatch.llm import MAX_ANSWER_TOKENS, LLMError, Message, Model, Reply, Tool, estimate_tokens
+from weirwatch.llm import (
+    MAX_ANSWER_TOKENS,
+    MAX_QUESTION,
+    LLMError,
+    Message,
+    Model,
+    Reply,
+    Tool,
+    estimate_tokens,
+)
 from weirwatch.tools import TOOLS, Toolbox, descriptions
 
 MAX_STEPS = 6  # questions before the model has to give its answer
@@ -64,7 +73,7 @@ def diagnose(incident: Incident, model: Model) -> Result:
             and used + 3 * _ONE_CALL <= MAX_TOKENS
             and sum(reply.seconds for reply in replies) < MAX_SECONDS
         )
-        _shorten(messages, MAX_CONTEXT - fixed)
+        _shorten(messages, MAX_CONTEXT - fixed, MAX_QUESTION - fixed)
         try:
             reply = model.ask(messages, offered, None if may_look else SUBMIT)
         except LLMError as err:
@@ -104,10 +113,13 @@ def _exchange(call_id: str, tool: str, arguments: str, result: str) -> list[Mess
     ]
 
 
-def _shorten(messages: list[Message], limit: int) -> None:
-    """Remove the oldest tool results until the question fits. The newest one stays."""
+def _shorten(messages: list[Message], limit: int, most: int) -> None:
+    """Remove the oldest tool results until the question fits.
+
+    The newest one stays, unless even that is more than the provider allows.
+    """
     results = [message for message in messages if message["role"] == "tool"]
-    for message in results[:-1]:
-        if estimate_tokens(json.dumps(messages)) <= limit:
+    for message in results:
+        if estimate_tokens(json.dumps(messages)) <= (most if message is results[-1] else limit):
             return
         message["content"] = REMOVED

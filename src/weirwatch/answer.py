@@ -13,7 +13,8 @@ from weirwatch.incident import Incident
 from weirwatch.llm import Reply, Tool, plain_schema
 
 SUBMIT = "submit_diagnosis"
-MAX_PROBLEM = 1_500  # characters of an error that go back to the model
+MAX_PROBLEM = 1_000  # characters of an error that go back to the model
+MAX_REPEATED = 2_000  # characters of a rejected answer that go back with it
 
 # Both approaches with a model get the same text, so that a comparison is fair.
 GUIDE = """\
@@ -123,7 +124,7 @@ def rejection(reply: Reply, problems: list[str]) -> str:
     """Tell the model what was wrong with its answer."""
     return (
         f"Your answer was rejected: {'; '.join(problems)[:MAX_PROBLEM]}\n"
-        f"Your answer: {reply.arguments[:4_000]}\nSubmit a corrected one."
+        f"Your answer: {reply.arguments[:MAX_REPEATED]}\nSubmit a corrected one."
     )
 
 
