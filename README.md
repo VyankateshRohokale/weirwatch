@@ -14,7 +14,8 @@ a fix. It never changes anything. It is a learning project and not meant for pro
 - [72 recorded incidents](evals/README.md) with known causes, 45 of them kept for one final test
 - Two dependencies: Pydantic and a YAML parser
 
-**The language model has not been tested yet.** So far it was replaced by a fake one in all tests.
+**How good the language model is has not been tested yet.** It was only asked about one
+development incident, to find [technical mistakes](evals/results/trial-1/README.md).
 
 ## How it works
 

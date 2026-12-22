@@ -185,6 +185,10 @@ def plain_schema(kind: type[BaseModel]) -> dict[str, Any]:
             return value
         if "$ref" in value:
             return plain(definitions[value["$ref"].rsplit("/", 1)[1]])
+        fixed = [n for n, item in value.get("properties", {}).items() if "const" in item]
+        if fixed and not names:
+            # A field with one possible value has a default, but a model has to write it.
+            value = value | {"required": [*fixed, *value.get("required", [])]}
         return {
             "anyOf" if name == "oneOf" else name: plain(item, names=name == "properties")
             for name, item in value.items()
@@ -230,7 +234,8 @@ def _error(raw: bytes) -> tuple[str, str]:
         code, message = str(error.get("code")), str(error["message"])
     except (ValueError, KeyError, TypeError, AttributeError):
         return "", "no details"
-    return code, remove_secrets(message)[:300]
+    # Messages about limits name the account, and saved results are public.
+    return code, re.sub(r"\borg_\w+", "org_...", remove_secrets(message))[:300]
 
 
 def _parse(raw: bytes, seconds: float) -> Reply:

@@ -35,6 +35,10 @@ def test_has_to_answer_after_the_last_step() -> None:
     result = diagnose(ITEM, model)
     assert (result.source, len(result.steps)) == ("llm", MAX_STEPS)
     assert model.forced == [None] * MAX_STEPS + [SUBMIT]
+    assert [len(names) for names in model.offered] == [5] * MAX_STEPS + [1]
+    assert model.offered[-1] == [SUBMIT]
+    assert "No looks are left" in model.asked[-1]
+    assert "No looks are left" not in model.asked[-2]
 
 
 def test_endless_looking_ends() -> None:

@@ -7,7 +7,8 @@ from typing import Any
 
 import pytest
 
-from weirwatch.llm import Groq, LLMError, _seconds
+from weirwatch.diagnosis import Diagnosis
+from weirwatch.llm import Groq, LLMError, _error, _seconds, plain_schema
 
 GOOD = {
     "choices": [
@@ -182,3 +183,13 @@ def test_times() -> None:
     assert [_seconds(text) for text in texts] == [
         7.66, 179.56, 3723, 0.12, 30, 300, None, None, None,
     ]  # fmt: skip
+
+
+def test_form_asks_for_the_kind_of_evidence() -> None:
+    kinds = plain_schema(Diagnosis)["properties"]["evidence"]["items"]["anyOf"]
+    assert all("kind" in kind["required"] for kind in kinds)
+
+
+def test_account_id_is_not_kept() -> None:
+    raw = b'{"error": {"code": "x", "message": "Limit reached in organization `org_01abc`"}}'
+    assert _error(raw) == ("x", "Limit reached in organization `org_...`")

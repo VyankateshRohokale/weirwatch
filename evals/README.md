@@ -132,7 +132,8 @@ uv run python -m lab.final --progress  # how far it is
 
 - **Frozen:** the rules, the instructions, all settings, the scoring, the list of repeats and the test
   incidents have checksums in [`frozen.json`](frozen.json). The test refuses to run if one of them changed.
-- **No tuning:** the model was never asked before the freeze, so nothing was adjusted to it.
+- **No tuning on the test set:** before the freeze, the real model was asked only about one
+  development incident. That [trial](results/trial-1/README.md) led to technical fixes.
 - **Trial first:** one development incident per approach (`--trial`). If the model gives no usable
   answer there, the test does not touch the test set.
 - **Limits per minute:** it waits until the last 60 seconds leave enough room. No question is

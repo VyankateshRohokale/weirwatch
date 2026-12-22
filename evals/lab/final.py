@@ -72,7 +72,10 @@ def try_out(folder: Path, case: Case, model: llm.Model, budget: Budget, freeze: 
         if stopped:
             return stopped
         if rows[0]["source"] != "llm":
-            return f"no usable answer in the trial of {name}: {rows[0]['failure']}"
+            return (
+                f"no usable answer in the trial of {name}, so this needs a fix first: "
+                f"{rows[0]['failure']}"
+            )
     return None
 
 
@@ -335,7 +338,7 @@ def main() -> int:
             again = [case.incident.id for case in cases[: repeats.COUNT]]
             print(*dry_run(cases, again, limits, Path(folder)), sep="\n")
         return 0
-    budget = Budget(FOLDER, limits)
+    budget = Budget(FOLDER.parent, limits)  # with all earlier trials
     if args.progress:
         print(progress(FOLDER, len(test), budget))
         return 0
@@ -353,7 +356,10 @@ def main() -> int:
         stopped = go(FOLDER, test, repeats.saved(), model, budget, freeze)
     print(progress(FOLDER, len(test), budget))
     if stopped:
-        print(f"stopped: {stopped}\nEverything so far is saved. Start the same command again.")
+        print(
+            f"stopped: {stopped}\n"
+            "Every reply is saved. After a limit or a lost connection, start this again."
+        )
         return 1
     print("finished")
     return 0

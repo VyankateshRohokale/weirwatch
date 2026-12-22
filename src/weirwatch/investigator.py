@@ -34,6 +34,7 @@ MAX_CONTEXT = 4_500  # tokens in one question; Groq allows 8,000 a minute with t
 MAX_TOKENS = 36_000  # for one incident
 MAX_SECONDS = 180  # of waiting for the model, for one incident
 _ONE_CALL = MAX_CONTEXT + MAX_ANSWER_TOKENS
+LAST = f"No looks are left. Call {SUBMIT} now with what you know."
 REMOVED = "(removed to save space, ask again if you need it)"
 
 INSTRUCTIONS = (
@@ -62,7 +63,7 @@ def diagnose(incident: Incident, model: Model) -> Result:
     answer: Diagnosis | None = None
     problems: list[str] = []
     failure: str | None = None
-    blocked = False
+    blocked = told = False
 
     while True:
         used = sum(reply.prompt_tokens + reply.answer_tokens for reply in replies)
@@ -73,9 +74,16 @@ def diagnose(incident: Incident, model: Model) -> Result:
             and used + 3 * _ONE_CALL <= MAX_TOKENS
             and sum(reply.seconds for reply in replies) < MAX_SECONDS
         )
+        if not may_look and not rejected and not told:
+            told = True
+            messages.append({"role": "user", "content": LAST})
         _shorten(messages, MAX_CONTEXT - fixed, MAX_QUESTION - fixed)
         try:
-            reply = model.ask(messages, offered, None if may_look else SUBMIT)
+            # Some models call another tool although one is forced. So no other one is offered.
+            if may_look:
+                reply = model.ask(messages, offered, None)
+            else:
+                reply = model.ask(messages, [submit_tool()], SUBMIT)
         except LLMError as err:
             failure, blocked = str(err), err.blocked
             break

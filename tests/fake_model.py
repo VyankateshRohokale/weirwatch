@@ -30,10 +30,12 @@ class FakeModel:
         self.asked: list[str] = []
         self.forced: list[str | None] = []
         self.sizes: list[int] = []
+        self.offered: list[list[str]] = []
 
     def ask(self, messages: Any, tools: Any, force: str | None) -> Reply:
         assert force in (None, SUBMIT)
         self.forced.append(force)
+        self.offered.append([tool["function"]["name"] for tool in tools])
         self.sizes.append(estimate_tokens(json.dumps([messages, tools])))
         self.asked.append(json.dumps(messages))
         reply = self.replies.pop(0)

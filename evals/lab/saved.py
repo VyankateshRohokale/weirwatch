@@ -63,7 +63,7 @@ class Budget:
     ) -> None:
         self.limits, self.now, self.sleep = limits, now, sleep
         self._used = sorted(
-            (row["time"], row["tokens"]) for path in folder.glob(f"*{CALLS}") for row in read(path)
+            (row["time"], row["tokens"]) for path in folder.rglob(f"*{CALLS}") for row in read(path)
         )
 
     def used(self) -> tuple[int, int]:

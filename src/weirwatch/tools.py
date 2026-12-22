@@ -8,7 +8,7 @@ from collections.abc import Callable
 from statistics import median
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
 
 from weirwatch.diagnosis import metric_value
 from weirwatch.incident import Incident, LogLine
@@ -44,7 +44,12 @@ class SearchLogs(_Period):
     status: Annotated[int | None, Field(description="exact HTTP status")] = None
     contains: Annotated[Text | None, Field(description="text anywhere in the line")] = None
     sort: Literal["time", "slowest"] = "time"
-    limit: Annotated[int, Field(ge=1, le=MAX_LINES)] = 8
+    # Too many is no mistake worth a step. Groq would refuse it if the form had a maximum.
+    limit: Annotated[
+        int,
+        Field(ge=1, description=f"at most {MAX_LINES}"),
+        AfterValidator(lambda limit: min(limit, MAX_LINES)),
+    ] = 8
 
 
 class QueryMetric(_Period):

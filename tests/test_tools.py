@@ -29,6 +29,7 @@ def test_search_logs_filters() -> None:
     assert use("search_logs", status=200, limit=1).startswith("180 lines match. Showing 1")
     assert use("search_logs", from_second=24, to_second=25.5, event="scale_up").count("\n") == 1
     assert "L1 second 0.0" in use("search_logs", limit=1)
+    assert use("search_logs", status=200, limit=1000).startswith("180 lines match. Showing 15")
 
 
 def test_search_logs_can_show_the_slowest() -> None:
@@ -70,7 +71,7 @@ def test_scaling_events() -> None:
 @pytest.mark.parametrize(
     ("tool", "arguments"),
     [
-        ("search_logs", '{"limit": 1000}'),
+        ("search_logs", '{"limit": 0}'),
         ("search_logs", '{"path": "/etc/passwd"}'),
         ("search_logs", "{"),
         ("search_logs", "[]"),
