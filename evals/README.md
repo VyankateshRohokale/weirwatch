@@ -105,8 +105,7 @@ every answer in `results/`. The [rules](../src/weirwatch/rules.py) use no AI. Th
 causes and servers on the [development set](results/rules-dev.md), without a false alarm.
 
 **This is not a measure of quality:** the rules were written while looking at these incidents,
-by the author of the faults. The test set has not been used. It gets one final run for all
-approaches together, and `lab.score` refuses it without `--final`.
+by the author of the faults. The test set has not been used.
 
 A better hint came from 12 trial recordings that are not part of the 72: the first version got
 11 right. It took a server that never answered for a fast one, because Loadweir logs
@@ -118,20 +117,28 @@ A better hint came from 12 trial recordings that are not part of the 72: the fir
 itself. Both get the same definitions and rules for the answer. Answers by the rules that stand in
 for a failed model count as wrong, not as a success of the model.
 
-Free limits are small, so a run needs `--max-tokens` and stops before going over it. Answers are
-saved one by one, and the same command continues later. Answers to a changed question or another
-model are never mixed. `--estimate` shows the worst case without a key or a request.
+## The final test
 
-| Run | Expected tokens | Worst case |
-|---|---:|---:|
-| single, development set once | up to 134,000 | 328,836 |
-| single, test set 3 times | up to 668,000 | 1,641,606 |
-| investigator, development set once | 409,000 | 972,000 |
-| investigator, test set 3 times | 2,045,000 | 4,860,000 |
+All approaches answer the 45 test incidents, the model 3 times each. **It has not run yet.**
 
-These are estimates, with 3 characters per token. No real model was asked. The expected numbers
-for the investigator assume 4 looks and 400 tokens per answer, which took 15,100 tokens per
-incident with a scripted fake model on the development set.
+```sh
+uv run python -m lab.final --tokens-per-day N --requests-per-day N
+```
+
+- **Frozen:** the rules, the instructions, all settings, the scoring and the test incidents have
+  checksums in [`frozen.json`](frozen.json). The test refuses to run if one of them changed.
+- **No tuning:** the model was never asked before the freeze, so nothing was adjusted to it.
+- **Trial first:** one development incident per approach. If the model gives no usable answer
+  there, the test stops before it touches the test set.
+- **Daily limits:** it stops before a limit is reached, counted over the last 24 hours. The same
+  command continues later.
+- **Nothing twice:** every reply is saved at once. An investigation that stopped halfway goes on
+  from the saved replies, without asking again.
+- **Lost connections:** they stop the test and are not counted as wrong answers. The report says
+  how often that happened.
+
+`--dry-run` plays all of it with a fake model on the development set, with a clock that jumps to
+the next day at each stop. `--estimate` shows the upper bound. Neither needs a key or the network.
 
 ## Limits
 

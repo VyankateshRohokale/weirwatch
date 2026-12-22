@@ -1,14 +1,59 @@
 # Weirwatch
 
-Weirwatch investigates incidents of [Loadweir](https://github.com/VyankateshRohokale/loadweir),
-an HTTP load balancer. Work in progress.
+Weirwatch finds the likely cause of incidents of
+[Loadweir](https://github.com/VyankateshRohokale/loadweir), an HTTP load balancer. It records logs
+and metrics into one file, names a cause and the affected server, shows its evidence, and suggests
+a fix. It never changes anything. It is a learning project and not meant for production.
 
-**Working now:** recording an incident into one file, with secrets removed, and
-[72 test incidents](evals/README.md) with known causes, scoring, and a diagnosis by fixed rules, shown in the
-terminal or as a web page.
-**Built, but only tested with a fake model so far:** a diagnosis with a language model, in one
-call or step by step.
-**Planned:** tests with a real model, and a demo.
+- **Three ways to find the cause:** fixed rules, one question to a language model, or an
+  investigator that looks at the data step by step
+- An agent loop written from scratch: read-only tools, and limits that the code enforces
+- Every piece of evidence is checked against the recording
+- [72 recorded incidents](evals/README.md) with known causes, 45 of them kept for one final test
+- Two dependencies: Pydantic and a YAML parser
+
+**The language model has not been tested yet.** So far it was replaced by a fake one in all tests.
+
+## How it works
+
+```mermaid
+flowchart LR
+  lw[Loadweir<br/>log, metrics, config] --> rec[Recorder<br/>removes secrets]
+  rec --> file[Incident file]
+  file --> rules[Rules]
+  file --> single[Model:<br/>one question]
+  file --> inv[Model:<br/>step by step]
+  inv <--> tools[4 read-only tools]
+  rules & single & inv --> check[Evidence check]
+  check --> out[Terminal, JSON,<br/>web page]
+  single & inv -.->|model fails| rules
+```
+
+## Results
+
+The final test has not run yet. It asks each approach about 45 incidents that were not used for
+building it, and the language model 3 times each.
+
+| | Rules | One question | Step by step |
+|---|---:|---:|---:|
+| Correct cause | | | |
+| Correct cause and server | | | |
+| False alarms in healthy periods | | | |
+| Invalid evidence | | | |
+| Median seconds per incident | | | |
+| Mean tokens per incident | | | |
+
+If the rules beat the language model, it will say so here.
+
+## Demo
+
+A small website that replays saved answers. It asks no model and needs no key:
+
+```sh
+cd evals && uv run python -m lab.demo --out ../site
+```
+
+Then open `site/index.html`. Answers of the language model are marked as "not tested yet".
 
 ## Record an incident
 
@@ -59,8 +104,8 @@ events. The result shows every step.
   thinking per incident. The code enforces this, not the instructions.
 - **Read-only:** the tools see one recording in memory. None can open a file, use the network or
   start a program.
-- **Size:** a recording can have a million tokens. The overview has a few thousand. It counts and
-  groups, and does not judge.
+- **Size:** a recording is too long for a model. The overview counts and groups, so it stays short.
+  It does not judge.
 - **Privacy:** secrets are removed when recording, in the overview, and once more before sending.
   Server names, error texts and the config do leave your computer.
 - **Untrusted logs:** text from the log cannot leave its line or close the data block. The model
@@ -96,8 +141,18 @@ model. The rules are in [`redact.py`](src/weirwatch/redact.py): values with a te
 **Limit:** a secret that looks like an ordinary word, such as `/reset/bluehorse`, is not
 found. Look at a file before you share it.
 
+## Limits
+
+- Tested only with Loadweir, on one machine, with simulated servers and traffic.
+- Each test incident has exactly one fault. Real incidents can have several.
+- The author of the faults also wrote the rules.
+- Real evidence can still lead to a wrong conclusion. A person has to decide.
+
 ## Tests
 
 ```sh
 uv run ruff check && uv run mypy src tests evals && uv run pytest
 ```
+
+They need no API key and no network. The language model is a fake one, which also plays prompt
+injection and broken answers.
