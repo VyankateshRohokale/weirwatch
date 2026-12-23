@@ -11,11 +11,11 @@ a fix. It never changes anything. It is a learning project and not meant for pro
   investigator that looks at the data step by step
 - An agent loop written from scratch: read-only tools, and limits that the code enforces
 - Every piece of evidence is checked against the recording
-- [72 recorded incidents](evals/README.md) with known causes, 45 of them kept for one final test
+- [72 recorded incidents](evals/README.md) with known causes, 45 of them kept apart for testing
 - Two dependencies: Pydantic and a YAML parser
 
-**How good the language model is has not been tested yet.** It was only asked about a
-few development incidents, to find [technical mistakes](evals/README.md#the-final-test).
+**Result:** the fixed rules named the correct cause and server in 45 of 45 test incidents. How good the
+language model is has not been measured, see [Results](#results).
 
 ## How it works
 
@@ -34,26 +34,23 @@ flowchart LR
 
 ## Results
 
-The final test has not run yet. **The main result will be 1 run per incident:** each approach
-answers once for each of 45 incidents that were not used for building it.
+The fixed rules were frozen, then ran once on 45 incidents that were not used for building them:
 
-| | Rules | One question | Step by step |
-|---|---:|---:|---:|
-| Correct cause | | | |
-| Correct cause and server | | | |
-| False alarms in healthy periods | | | |
-| Invalid evidence | | | |
-| Median seconds per incident | | | |
-| Mean tokens per incident | | | |
+| | Rules |
+|---|---:|
+| Correct cause | 45/45 |
+| Correct cause and server | 45/45 |
+| False alarms in healthy periods | 0/10 |
+| Invalid evidence | 0/104 |
+| Median seconds per incident | 0.002 |
 
-If the rules beat the language model, it will say so here.
+[Full report](evals/results/rules-test.md). Read this with care: the author of the faults also wrote
+the rules, and all incidents come from the same simulated setup. It does not show how the rules would
+do on real incidents.
 
-**Do the answers change?** Afterwards, 5 of the 45 incidents are asked 2 more times. They were
-[drawn at random](evals/repeats.json) before the test. This is not part of the numbers above.
-
-| | One question | Step by step |
-|---|---:|---:|
-| Same cause and server all 3 times, of 5 | | |
+**The language model has no accuracy result.** Its test was started and then stopped early, because
+the free daily token limit would have stretched it over several days. The few saved answers were not
+scored. The program for the full test is ready, see [the final test](evals/README.md#the-final-test).
 
 ## Demo
 

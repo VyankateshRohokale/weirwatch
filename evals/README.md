@@ -105,7 +105,10 @@ every answer in `results/`. The [rules](../src/weirwatch/rules.py) use no AI. Th
 causes and servers on the [development set](results/rules-dev.md), without a false alarm.
 
 **This is not a measure of quality:** the rules were written while looking at these incidents,
-by the author of the faults. The test set has not been used.
+by the author of the faults.
+
+After the freeze they ran once on the test set: [45 of 45](results/rules-test.md) causes and servers,
+and no false alarm in 10 healthy incidents. Nothing was changed afterwards.
 
 A better hint came from 12 trial recordings that are not part of the 72: the first version got
 11 right. It took a server that never answered for a fast one, because Loadweir logs
@@ -123,7 +126,8 @@ for a failed model count as wrong, not as a success of the model.
 incidents. After that, 5 of them are asked 2 more times, to see if the answers of the model change.
 They were drawn with a fixed seed from the IDs alone and are saved in
 [`repeats.json`](repeats.json). They get their own report and never count for the main result.
-**The test has not run yet.**
+**The test of the language model was started and stopped early**, because of the free daily token
+limit. Its few saved answers were not scored. Only the rules have a result on the test set.
 
 ```sh
 uv run python -m lab.final             # start, and go on the next day
